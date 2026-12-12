@@ -12,6 +12,13 @@ released and maintained. A project's own `CLAUDE.md` may add to them.
 - Third-party code is vendored under `3thParty\` (or a submodule there), with a `DEPENDENCIES.md`; mvrCommon itself
   is a submodule at `3thParty\mvrCommon` on branch `stable`.
 
+## Shared code
+
+- Code goes to mvrCommon when a second project needs it or the same code already exists in two projects, and
+  always for a fix in code that is general by nature. App-specific code (names, schemas, settings, paths) and code
+  tied to a third-party library a project vendors itself stay in the project. In doubt: keep it local and add a
+  candidate line under "Not (yet) shared" in [units.md](units.md).
+
 ## Build
 
 - Delphi 13 (RAD Studio 13.1, ProductVersion 37.0). Toolchain paths come from the central `D:\Data\build_d13.ini`

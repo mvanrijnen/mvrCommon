@@ -42,6 +42,9 @@ rules of my projects. Work autonomously; follow this project's own CLAUDE.md for
     anything yet: every migration is a separate issue and commit later.
 
 Rules from now on, in every session of this project: before writing a general helper, look in mvrCommon; shared
-code is changed in mvrCommon itself (its CLAUDE.md), never in a copy here; commit only submodule pointers that are
-on mvrCommon's stable branch. Code, comments and everything on GitHub in English; talk to me in Dutch.
+code is changed in mvrCommon itself (its CLAUDE.md), never in a copy here; move code to mvrCommon when a second
+project needs it or it already exists in two projects, but keep app-specific code and code tied to a vendored
+third-party library here (in doubt: keep it local and add a candidate line to mvrCommon's docs\units.md); commit
+only submodule pointers that are on mvrCommon's stable branch. Code, comments and everything on GitHub in
+English; talk to me in Dutch.
 ```

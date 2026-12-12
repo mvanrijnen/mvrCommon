@@ -20,6 +20,15 @@ releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
   fix `main` first; never leave `main` ahead of `stable` at the end of a session.
 - Update `docs\units.md` (and the other docs when relevant) with every unit or API change.
 
+## What belongs here
+
+- Add code when a second project needs it, or when the same code already exists in two projects; and always for
+  a fix in code that is general by nature.
+- Keep it in the project when it carries app knowledge (names, schemas, settings, paths) or is tied to a
+  third-party library that a project vendors itself (MARS, Indy, mORMot).
+- In doubt: keep it local and add a candidate line under "Not (yet) shared" in `docs\units.md`.
+- Something that does not meet this is refused politely and stays in the project.
+
 ## Code rules
 
 - Folders and unit names: `src\core\mvr.Core.<Topic>.pas` (RTL only, must compile for Win32, Win64 and Linux64:
