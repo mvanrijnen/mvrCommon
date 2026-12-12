@@ -47,6 +47,10 @@ story is in [docs/consuming.md](docs/consuming.md).
 - `stable`: what the projects use. It only moves forward through `tools\promote-stable.ps1`, after the tests pass
   and every project on the build machine compiles against the new `main`.
 
+**For now** (while the base set of units is being built up) `stable` is kept equal to `main`: every push to
+`main` is promoted right away, still through `tools\promote-stable.ps1`. Once the base is complete, `stable`
+will lag behind `main` until a set of changes is ready.
+
 ## Building and testing
 
 `build.cmd` builds the DUnitX tests for Win64 and Win32 and runs them, and compiles every `src\core` unit for

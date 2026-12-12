@@ -15,6 +15,9 @@ releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
 - `build.cmd` must pass before a push to `main`: tests Win64 + Win32, Linux64 compile check of `src\core`, no
   warnings or hints.
 - `stable` only moves through `tools\promote-stable.ps1`. Never push to `stable` by hand, never force-push it.
+- **Build-up phase (user decision 2026-12-12):** until the user says the base set of units is complete, keep
+  `stable` equal to `main`: after every push to `main`, run `tools\promote-stable.ps1` right away. If it fails,
+  fix `main` first; never leave `main` ahead of `stable` at the end of a session.
 - Update `docs\units.md` (and the other docs when relevant) with every unit or API change.
 
 ## Code rules
