@@ -1,0 +1,20 @@
+# Every Dutch resourcestring in src/ must have an English translation in lang/en.po (tools/i18n.py check).
+# The Delphi build and the DUnitX tests run locally (build.cmd): GitHub runners have no RAD Studio.
+name: i18n
+
+on:
+  push:
+    branches: [main, stable]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Translations complete
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools/i18n.py check
+        run: python3 tools/i18n.py check --root . --name mvrCommon --resource MVR_LANG_EN

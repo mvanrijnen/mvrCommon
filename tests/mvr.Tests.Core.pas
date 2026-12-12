@@ -1,0 +1,330 @@
+unit mvr.Tests.Core;
+
+{ Tests of the pure core units: Version, UpdateCheck, Time, Lang (catalogue parsing), Backoff. }
+
+interface
+
+uses
+  DUnitX.TestFramework;
+
+type
+  [TestFixture]
+  TVersionTests = class
+  public
+    [Test]
+    [TestCase('date', '2026.12.12.002,True')]
+    [TestCase('plain3', '1.2.44,True')]
+    [TestCase('single', '7,True')]
+    [TestCase('empty', ',False')]
+    [TestCase('five', '1.2.3.4.5,False')]
+    [TestCase('hex', '1.0x7,False')]
+    [TestCase('sign', '1.-2,False')]
+    [TestCase('blankpart', '1..2,False')]
+    [TestCase('toolong', '1.1234567,False')]
+    procedure IsVersion(const AVersion: string; const AExpected: Boolean);
+    [Test]
+    procedure CompareOrdersPartByPart;
+    [Test]
+    procedure MissingPartsCountAsZero;
+    [Test]
+    procedure IsNewerTreatsInvalidCurrentAsOlder;
+    [Test]
+    procedure FromTagStripsV;
+  end;
+
+  [TestFixture]
+  TUpdateCheckTests = class
+  public
+    [Test]
+    procedure ParsesApiShape;
+    [Test]
+    procedure ParsesShortManifest;
+    [Test]
+    procedure ForeignPageBecomesLatest;
+    [Test]
+    procedure RejectsGarbage;
+    [Test]
+    procedure BuildVersionJsonRoundTrips;
+    [Test]
+    procedure AllowedDownloadUrls;
+    [Test]
+    procedure IsDue;
+  end;
+
+  [TestFixture]
+  TTimeTests = class
+  public
+    [Test]
+    procedure IsoRoundTrip;
+    [Test]
+    procedure IsoWithOffsetIsConvertedToUtc;
+    [Test]
+    procedure UnixMsRoundTrip;
+  end;
+
+  [TestFixture]
+  TLangTests = class
+  public
+    [Test]
+    procedure ParsesEntriesAndContinuationLines;
+    [Test]
+    procedure SkipsHeaderAndEmptyTranslations;
+    [Test]
+    procedure UntranslatedTextIsReturnedUnchanged;
+  end;
+
+  [TestFixture]
+  TBackoffTests = class
+  public
+    [Test]
+    procedure DoublesUpToMax;
+    [Test]
+    procedure ResetStartsOver;
+    [Test]
+    procedure RetryAfterWins;
+  end;
+
+implementation
+
+uses
+  System.DateUtils,
+  System.Generics.Collections,
+  System.SysUtils,
+  mvr.Core.Backoff,
+  mvr.Core.Lang,
+  mvr.Core.Time,
+  mvr.Core.UpdateCheck,
+  mvr.Core.Version;
+
+const
+  scOwner = 'mvanrijnen';
+  scName = 'Example';
+
+{ TVersionTests }
+
+procedure TVersionTests.IsVersion(const AVersion: string; const AExpected: Boolean);
+begin
+  Assert.AreEqual(AExpected, TAppVersion.IsVersion(AVersion));
+end;
+
+procedure TVersionTests.CompareOrdersPartByPart;
+begin
+  Assert.IsTrue(TAppVersion.Compare('2026.12.12.010', '2026.12.12.009') > 0);
+  Assert.IsTrue(TAppVersion.Compare('2026.12.11.100', '2026.12.12.001') < 0);
+  Assert.IsTrue(TAppVersion.Compare('1.10.0', '1.9.9') > 0);
+  Assert.AreEqual(0, TAppVersion.Compare('1.2.3', '1.2.3'));
+end;
+
+procedure TVersionTests.MissingPartsCountAsZero;
+begin
+  Assert.AreEqual(0, TAppVersion.Compare('1.2', '1.2.0.0'));
+end;
+
+procedure TVersionTests.IsNewerTreatsInvalidCurrentAsOlder;
+begin
+  Assert.IsTrue(TAppVersion.IsNewer('1.0.0', ''));
+  Assert.IsFalse(TAppVersion.IsNewer('garbage', '1.0.0'));
+  Assert.IsFalse(TAppVersion.IsNewer('1.0.0', '1.0.0'));
+end;
+
+procedure TVersionTests.FromTagStripsV;
+begin
+  Assert.AreEqual('2026.12.12.002', TAppVersion.FromTag('v2026.12.12.002'));
+  Assert.AreEqual('1.2.3', TAppVersion.FromTag('1.2.3'));
+end;
+
+{ TUpdateCheckTests }
+
+procedure TUpdateCheckTests.ParsesApiShape;
+var
+  lRelease: TReleaseInfo;
+  lRepo: TGitHubRepo;
+begin
+  lRepo := TGitHubRepo.Create(scOwner, scName);
+  Assert.IsTrue(TUpdateCheck.ParseRelease(
+    '{"tag_name":"v2026.12.12.002","html_url":"https://github.com/mvanrijnen/Example/releases/tag/v2026.12.12.002"}',
+    lRepo, lRelease));
+  Assert.AreEqual('2026.12.12.002', lRelease.Version);
+  Assert.AreEqual('https://github.com/mvanrijnen/Example/releases/tag/v2026.12.12.002', lRelease.PageUrl);
+end;
+
+procedure TUpdateCheckTests.ParsesShortManifest;
+var
+  lRelease: TReleaseInfo;
+begin
+  Assert.IsTrue(TUpdateCheck.ParseRelease('{"version":"1.2.44"}', TGitHubRepo.Create(scOwner, scName), lRelease));
+  Assert.AreEqual('1.2.44', lRelease.Version);
+  Assert.AreEqual('https://github.com/mvanrijnen/Example/releases/latest', lRelease.PageUrl);
+end;
+
+procedure TUpdateCheckTests.ForeignPageBecomesLatest;
+var
+  lRelease: TReleaseInfo;
+begin
+  Assert.IsTrue(TUpdateCheck.ParseRelease('{"tag_name":"v1.0","html_url":"https://evil.example/x"}',
+    TGitHubRepo.Create(scOwner, scName), lRelease));
+  Assert.AreEqual('https://github.com/mvanrijnen/Example/releases/latest', lRelease.PageUrl);
+end;
+
+procedure TUpdateCheckTests.RejectsGarbage;
+var
+  lRelease: TReleaseInfo;
+begin
+  Assert.IsFalse(TUpdateCheck.ParseRelease('not json', TGitHubRepo.Create(scOwner, scName), lRelease));
+  Assert.IsFalse(TUpdateCheck.ParseRelease('{"tag_name":"vX"}', TGitHubRepo.Create(scOwner, scName), lRelease));
+  Assert.IsFalse(TUpdateCheck.ParseRelease('[]', TGitHubRepo.Create(scOwner, scName), lRelease));
+end;
+
+procedure TUpdateCheckTests.BuildVersionJsonRoundTrips;
+var
+  lRepo: TGitHubRepo;
+  lRelease: TReleaseInfo;
+begin
+  lRepo := TGitHubRepo.Create(scOwner, scName);
+  Assert.IsTrue(TUpdateCheck.ParseRelease(TUpdateCheck.BuildVersionJson(lRepo, '2026.1.2.3'), lRepo, lRelease));
+  Assert.AreEqual('2026.1.2.3', lRelease.Version);
+  Assert.AreEqual(lRepo.ReleasesUrl + '/tag/v2026.1.2.3', lRelease.PageUrl);
+end;
+
+procedure TUpdateCheckTests.AllowedDownloadUrls;
+begin
+  Assert.IsTrue(TUpdateCheck.IsAllowedDownloadUrl('https://github.com/x'));
+  Assert.IsTrue(TUpdateCheck.IsAllowedDownloadUrl('https://release-assets.githubusercontent.com/a?b'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('http://github.com/x'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://github.com.evil.example/x'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://evilgithubusercontent.com/x'));
+end;
+
+procedure TUpdateCheckTests.IsDue;
+var
+  lNow: TDateTime;
+begin
+  lNow := EncodeDateTime(2026, 12, 12, 12, 0, 0, 0);
+  Assert.IsTrue(TUpdateCheck.IsDue(0, lNow));
+  Assert.IsFalse(TUpdateCheck.IsDue(IncHour(lNow, -23), lNow));
+  Assert.IsTrue(TUpdateCheck.IsDue(IncHour(lNow, -24), lNow));
+  Assert.IsTrue(TUpdateCheck.IsDue(IncHour(lNow, 2), lNow), 'a last check in the future must count as due');
+end;
+
+{ TTimeTests }
+
+procedure TTimeTests.IsoRoundTrip;
+var
+  lUtc: TDateTime;
+  lParsed: TDateTime;
+begin
+  lUtc := EncodeDateTime(2026, 12, 12, 19, 15, 44, 123);
+  Assert.AreEqual('2026-12-12T19:15:44.123Z', ToIso8601Utc(lUtc));
+  Assert.IsTrue(TryIso8601ToUtc(ToIso8601Utc(lUtc), lParsed));
+  Assert.AreEqual(Int64(0), MilliSecondsBetween(lUtc, lParsed));
+end;
+
+procedure TTimeTests.IsoWithOffsetIsConvertedToUtc;
+var
+  lParsed: TDateTime;
+begin
+  Assert.IsTrue(TryIso8601ToUtc('2026-12-12T20:00:00+01:00', lParsed));
+  Assert.AreEqual(Int64(0), MilliSecondsBetween(EncodeDateTime(2026, 12, 12, 19, 0, 0, 0), lParsed));
+  Assert.IsFalse(TryIso8601ToUtc('yesterday', lParsed));
+end;
+
+procedure TTimeTests.UnixMsRoundTrip;
+var
+  lUtc: TDateTime;
+begin
+  lUtc := EncodeDateTime(2026, 12, 12, 0, 0, 0, 500);
+  Assert.AreEqual(Int64(1797033600500), UtcToUnixMs(lUtc));
+  Assert.AreEqual(Int64(0), MilliSecondsBetween(lUtc, UnixMsToUtc(1797033600500)));
+  Assert.AreEqual(Int64(0), UtcToUnixMs(UnixMsToUtc(0)));
+end;
+
+{ TLangTests }
+
+procedure TLangTests.ParsesEntriesAndContinuationLines;
+var
+  lCatalogue: TDictionary<string, string>;
+begin
+  lCatalogue := TDictionary<string, string>.Create;
+  try
+    ParsePoCatalogue(
+      'msgid "Opslaan"' + sLineBreak + 'msgstr "Save"' + sLineBreak + sLineBreak +
+      'msgid "Lange "' + sLineBreak + '"tekst"' + sLineBreak + 'msgstr "Long "' + sLineBreak + '"text"' + sLineBreak +
+      'msgid "Met \"quotes\""' + sLineBreak + 'msgstr "With \"quotes\""' + sLineBreak, lCatalogue);
+    Assert.AreEqual('Save', lCatalogue['Opslaan']);
+    Assert.AreEqual('Long text', lCatalogue['Lange tekst']);
+    Assert.AreEqual('With "quotes"', lCatalogue['Met "quotes"']);
+  finally
+    lCatalogue.Free;
+  end;
+end;
+
+procedure TLangTests.SkipsHeaderAndEmptyTranslations;
+var
+  lCatalogue: TDictionary<string, string>;
+begin
+  lCatalogue := TDictionary<string, string>.Create;
+  try
+    ParsePoCatalogue('msgid ""' + sLineBreak + 'msgstr "Content-Type: text/plain"' + sLineBreak +
+      'msgid "Leeg"' + sLineBreak + 'msgstr ""' + sLineBreak, lCatalogue);
+    Assert.AreEqual(0, Integer(lCatalogue.Count));
+  finally
+    lCatalogue.Free;
+  end;
+end;
+
+procedure TLangTests.UntranslatedTextIsReturnedUnchanged;
+begin
+  SetUiLanguage('nl');
+  Assert.AreEqual('Niet vertaald', _('Niet vertaald'));
+end;
+
+{ TBackoffTests }
+
+procedure TBackoffTests.DoublesUpToMax;
+var
+  lBackoff: TBackoff;
+begin
+  lBackoff := TBackoff.Create(100, 500, False);
+  Assert.AreEqual(Cardinal(100), lBackoff.NextDelayMs);
+  Assert.AreEqual(Cardinal(200), lBackoff.NextDelayMs);
+  Assert.AreEqual(Cardinal(400), lBackoff.NextDelayMs);
+  Assert.AreEqual(Cardinal(500), lBackoff.NextDelayMs);
+  Assert.AreEqual(Cardinal(500), lBackoff.NextDelayMs);
+  Assert.AreEqual(5, lBackoff.Attempts);
+end;
+
+procedure TBackoffTests.ResetStartsOver;
+var
+  lBackoff: TBackoff;
+begin
+  lBackoff := TBackoff.Create(100, 500, False);
+  lBackoff.NextDelayMs;
+  lBackoff.NextDelayMs;
+  lBackoff.Reset;
+  Assert.AreEqual(Cardinal(100), lBackoff.NextDelayMs);
+end;
+
+procedure TBackoffTests.RetryAfterWins;
+var
+  lBackoff: TBackoff;
+  lDelay: Cardinal;
+  i: Integer;
+begin
+  lBackoff := TBackoff.Create(100, 500, False);
+  Assert.AreEqual(Cardinal(3000), lBackoff.NextDelayMs(3000));
+  lBackoff := TBackoff.Create(1000, 1000, True);
+  for i := 1 to 50 do
+  begin
+    lDelay := lBackoff.NextDelayMs;
+    Assert.IsTrue((lDelay >= 800) and (lDelay <= 1200), 'jitter stays within 20 %');
+  end;
+end;
+
+initialization
+  TDUnitX.RegisterTestFixture(TVersionTests);
+  TDUnitX.RegisterTestFixture(TUpdateCheckTests);
+  TDUnitX.RegisterTestFixture(TTimeTests);
+  TDUnitX.RegisterTestFixture(TLangTests);
+  TDUnitX.RegisterTestFixture(TBackoffTests);
+
+end.
