@@ -15,4 +15,5 @@ consuming project when it moves its submodule past it.
   promote-stable.ps1, setup-consumer.ps1.
 - Templates: download stats workflow, `mvrcommon` Claude Code skill, CLAUDE.md section for consumers.
 - setup-consumer.ps1: -SubPath for projects with their Delphi code in a subfolder; reads files as UTF-8 (#21).
+- promote-stable.ps1: per-consumer submodule path, .\ for cmd files, Debug/test builds of consumers (#22).
 - DUnitX tests (75) and `build.cmd` (Win64, Win32, Linux64 compile check).

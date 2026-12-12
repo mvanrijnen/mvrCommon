@@ -1,6 +1,6 @@
 [
-  { "name": "DesktopIconKeeper", "path": "W:\\DesktopIconKeeper", "build": "build_DesktopIconKeeper.cmd Release" },
-  { "name": "RDCManagerX", "path": "W:\\RDCManagerX", "build": "msbuild RDCManagerX.dproj /t:Build /p:Config=Release /p:Platform=Win64 /nologo /v:minimal" },
-  { "name": "IPTVGateway", "path": "W:\\IPTVPlayLists", "build": "msbuild backend\\src\\host_service\\IPTVPlayService.dproj /t:Build /p:Config=Release /p:Platform=Win32 /nologo /v:minimal" },
-  { "name": "CoinTrader", "path": "W:\\CoinTrader", "build": "build_CoinTrader.cmd" }
+  { "name": "DesktopIconKeeper", "path": "W:\\DesktopIconKeeper", "submodule": "3thParty\\mvrCommon", "build": ".\\build_DesktopIconKeeper.cmd Release" },
+  { "name": "RDCManagerX", "path": "W:\\RDCManagerX", "submodule": "3thParty\\mvrCommon", "build": "msbuild RDCManagerX.dproj /t:Build /p:Config=Debug /p:Platform=Win64 /nologo /v:minimal" },
+  { "name": "IPTVGateway", "path": "W:\\IPTVPlayLists", "submodule": "backend\\3thParty\\mvrCommon", "build": "msbuild backend\\src\\host_service\\IPTVPlayService.dproj /t:Build /p:Config=Debug /p:Platform=Win32 /nologo /v:minimal" },
+  { "name": "CoinTrader", "path": "W:\\CoinTrader", "submodule": "3thParty\\mvrCommon", "build": ".Build\\build.cmd CoinTraderTests" }
 ]

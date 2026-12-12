@@ -8,6 +8,9 @@
 #   3. python tools\i18n.py check (every mvrCommon resourcestring has an English translation).
 #   4. Unless -SkipConsumers: every consumer listed in tools\consumers.json that has a checkout on this machine is
 #      built against THIS main (its submodule is temporarily pointed at the local main commit, then restored).
+#      consumers.json: name, path, submodule (relative to path) and build (a command run in path after rsvars.bat;
+#      prefix a cmd file in that folder with .\). Debug builds and test projects are preferred: they do not
+#      replace exes the user runs or deploys, and a running exe would block its own rebuild.
 #   5. stable := main (fast-forward only) and push.
 #
 # Origin: new in mvrCommon.
@@ -40,7 +43,7 @@ try {
     $consumers = Get-Content (Join-Path $PSScriptRoot 'consumers.json') -Raw | ConvertFrom-Json
     foreach ($consumer in $consumers) {
       if (-not (Test-Path $consumer.path)) { Write-Output "skip $($consumer.name): no checkout at $($consumer.path)"; continue }
-      $sub = Join-Path $consumer.path '3thParty\mvrCommon'
+      $sub = Join-Path $consumer.path $consumer.submodule
       if (-not (Test-Path (Join-Path $sub '.git'))) { Write-Output "skip $($consumer.name): no mvrCommon submodule"; continue }
       $previous = git -C $sub rev-parse HEAD
       try {
