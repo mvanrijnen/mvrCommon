@@ -23,6 +23,8 @@ type
     [Test]
     procedure KeepBackup;
     [Test]
+    procedure FailedWriteLeavesNoTemp;
+    [Test]
     procedure RecoverTakesOverOrphanTemp;
     [Test]
     procedure RecoverDropsTempWhenTargetExists;
@@ -113,6 +115,21 @@ begin
   TAtomicFile.WriteText(lFile, 'new', True);
   Assert.AreEqual('new', TAtomicFile.ReadText(lFile));
   Assert.AreEqual('old', TAtomicFile.ReadText(lFile + TAtomicFile.scBackupSuffix));
+end;
+
+procedure TFilesTests.FailedWriteLeavesNoTemp;
+var
+  lFile: string;
+begin
+  // The replace fails (the target is a directory): the error reaches the caller and no .tmp stays behind.
+  lFile := TPath.Combine(FDir, 'busy');
+  ForceDirectories(lFile);
+  Assert.WillRaise(
+    procedure
+    begin
+      TAtomicFile.WriteText(lFile, 'x');
+    end);
+  Assert.IsFalse(FileExists(lFile + TAtomicFile.scTempSuffix));
 end;
 
 procedure TFilesTests.RecoverTakesOverOrphanTemp;

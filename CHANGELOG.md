@@ -20,4 +20,5 @@ consuming project when it moves its submodule past it.
 - docs/connect-prompt.md (also in README): a Claude Code prompt that connects a project by itself (#24).
 - Rule for what belongs in mvrCommon, in CLAUDE.md, conventions, the consumer section and the prompt (#25).
 - tools/ClaudeSessions.ps1: opens one Claude Code session per project in Windows Terminal (#26).
-- DUnitX tests (75) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- TAtomicFile.WriteBytes deletes its temp file when the write or the replace fails (#27).
+- DUnitX tests (76) and `build.cmd` (Win64, Win32, Linux64 compile check).

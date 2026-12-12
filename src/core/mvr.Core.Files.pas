@@ -107,24 +107,31 @@ var
 begin
   ForceDirectories(ExtractFileDir(AFileName));
   lTempFile := AFileName + scTempSuffix;
-  lStream := nil;
   try
-    lStream := TFileStream.Create(lTempFile, fmCreate or fmShareExclusive);
-    if Length(ABytes) > 0 then
-    begin
-      lStream.WriteBuffer(ABytes[0], Length(ABytes));
+    lStream := nil;
+    try
+      lStream := TFileStream.Create(lTempFile, fmCreate or fmShareExclusive);
+      if Length(ABytes) > 0 then
+      begin
+        lStream.WriteBuffer(ABytes[0], Length(ABytes));
+      end;
+      {$IFDEF MSWINDOWS}
+      FlushFileBuffers(lStream.Handle);
+      {$ENDIF}
+    finally
+      FreeAndNil(lStream);
     end;
-    {$IFDEF MSWINDOWS}
-    FlushFileBuffers(lStream.Handle);
-    {$ENDIF}
-  finally
-    FreeAndNil(lStream);
+    if AKeepBackup and FileExists(AFileName) then
+    begin
+      TFile.Copy(AFileName, AFileName + scBackupSuffix, True);
+    end;
+    ReplaceFile(lTempFile, AFileName);
+  except
+    // The target is unchanged; a leftover temp file would only confuse the user (and the next
+    // RecoverInterruptedSave would drop it anyway).
+    System.SysUtils.DeleteFile(lTempFile);
+    raise;
   end;
-  if AKeepBackup and FileExists(AFileName) then
-  begin
-    TFile.Copy(AFileName, AFileName + scBackupSuffix, True);
-  end;
-  ReplaceFile(lTempFile, AFileName);
 end;
 
 class procedure TAtomicFile.WriteText(const AFileName, AText: string; const AKeepBackup: Boolean);
