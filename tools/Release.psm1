@@ -24,10 +24,17 @@ function Get-ExeVersion {
 }
 
 function ConvertTo-MsiVersion {
-  <# yyyy.mm.dd.xxx -> yy.mm.xxx (MSI: major <= 255, minor <= 255, build <= 65535; xxx never resets, so it always rises). #>
-  param([Parameter(Mandatory)][string]$Version)
+  <# yyyy.mm.dd.xxx -> yy.mm.xxx (MSI: major <= 255, minor <= 255, build <= 65535; with the default continuous counter
+     xxx never resets, so it always rises). -DailyCounter (version.config.json "counter": "daily", xxx restarts every
+     day): yy.mm.(dd*1000+xxx), so the build field still rises within a month; xxx must then be at most 999. #>
+  param([Parameter(Mandatory)][string]$Version, [switch]$DailyCounter)
   if ($Version -notmatch '^(\d{4})\.(\d{2})\.(\d{2})\.(\d{3,5})$') { throw "Not a date version: $Version" }
-  return '{0}.{1}.{2}' -f ([int]$Matches[1] - 2000), [int]$Matches[2], [int]$Matches[4]
+  $build = [int]$Matches[4]
+  if ($DailyCounter) {
+    if ($build -gt 999) { throw "Daily build number $build does not fit yy.mm.(dd*1000+xxx): $Version" }
+    $build = [int]$Matches[3] * 1000 + $build
+  }
+  return '{0}.{1}.{2}' -f ([int]$Matches[1] - 2000), [int]$Matches[2], $build
 }
 
 function New-VersionJson {

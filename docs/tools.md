@@ -40,6 +40,8 @@ translation or on a problem; `list` prints the untranslated texts. An existing c
 
 PowerShell module for make-release scripts: `Get-ExeVersion`, `ConvertTo-MsiVersion`, `New-VersionJson`,
 `Write-Sha256Sums`, `Get-ResolvedIssuesMarkdown` (needs `gh`), `Find-Tool`, `ConvertTo-LicenseRtf`.
+`ConvertTo-MsiVersion` gives `yy.mm.xxx`; a project with `"counter": "daily"` passes `-DailyCounter` for
+`yy.mm.(dd*1000+xxx)`, otherwise its MSI version would drop when the counter restarts.
 
 ## setup-consumer.ps1
 

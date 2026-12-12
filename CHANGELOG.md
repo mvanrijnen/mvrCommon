@@ -31,4 +31,5 @@ consuming project when it moves its submodule past it.
 - tools/i18n.py for gettext-style projects: `--code` collects the constant `_()` arguments (a non-constant one is
   a problem), `--dfm` the stored DFM texts; multi-line texts, a `list` command, and an existing catalogue keeps its
   line endings (#32).
+- Release.psm1: `ConvertTo-MsiVersion -DailyCounter` gives `yy.mm.(dd*1000+xxx)` for a daily build counter (#33).
 - DUnitX tests (102) and `build.cmd` (Win64, Win32, Linux64 compile check).
