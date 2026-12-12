@@ -1,5 +1,8 @@
 # Using mvrCommon in a project
 
+With Claude Code, paste the prompt from [connect-prompt.md](connect-prompt.md) into a session in the project's
+folder: it performs the steps below by itself.
+
 ## 1. Add the submodule
 
 ```

@@ -17,4 +17,5 @@ consuming project when it moves its submodule past it.
 - setup-consumer.ps1: -SubPath for projects with their Delphi code in a subfolder; reads files as UTF-8 (#21).
 - promote-stable.ps1: per-consumer submodule path, .\ for cmd files, Debug/test builds of consumers (#22).
 - Build-up phase documented: stable is kept equal to main until the base is complete (#23).
+- docs/connect-prompt.md (also in README): a Claude Code prompt that connects a project by itself (#24).
 - DUnitX tests (75) and `build.cmd` (Win64, Win32, Linux64 compile check).
