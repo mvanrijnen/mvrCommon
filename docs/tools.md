@@ -24,12 +24,17 @@ from the IDE registry on command-line builds. Import before `CodeGear.Delphi.Tar
 ## i18n.py
 
 ```
-python 3thParty\mvrCommon\tools\i18n.py update   [--root DIR] [--src DIR ...] [--po FILE] [--name NAME] [--resource NAME]
-python 3thParty\mvrCommon\tools\i18n.py check
+python 3thParty\mvrCommon\tools\i18n.py update   [--root DIR] [--src DIR ...] [--po FILE] [--name NAME] [--resource NAME] [--code] [--dfm]
+python 3thParty\mvrCommon\tools\i18n.py check    (same options)
+python 3thParty\mvrCommon\tools\i18n.py list     (same options)
 ```
 
-Keeps `lang\en.po` in step with the Dutch resourcestrings. `check` exits 1 when a text has no translation.
-Each resourcestring must be a single literal.
+Keeps `lang\en.po` in step with the Dutch source texts. Resourcestrings are always collected; each must be a
+single literal. Gettext-style projects, where the Dutch text is the argument of `_()` and forms are translated
+with `TranslateComponent`, add `--code` (the constant argument of every `_()` call: literals, `#nn` and `+`; any
+other argument except a bare resourcestring name is a problem) and `--dfm` (Caption, Hint, TextHint, Title,
+Filter, Items.Strings and Text in collection items of the `.dfm` files). `check` exits 1 when a text has no
+translation or on a problem; `list` prints the untranslated texts. An existing catalogue keeps its line endings.
 
 ## Release.psm1
 

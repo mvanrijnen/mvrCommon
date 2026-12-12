@@ -56,7 +56,7 @@ WINDOWS11MODERNDARK  VCLSTYLE "3thParty\\mvrCommon\\styles\\Windows11ModernDark.
 |---|---|
 | Version number | Put a `version.config.json` in the project folder (`templates\version.config.json`), import `3thParty\mvrCommon\tools\Version.targets` in the `.dproj` after `CodeGear.Delphi.Targets`, include the generated `<Name>.VersionInfo.rc` from the project's `.rc`, and git-ignore `BuildNumber.json` and the generated `.rc`. A dcc build cmd calls `NextVersion.ps1 -ProjectDir .` itself. |
 | DCU folder | Import `3thParty\mvrCommon\tools\DcuOutput.props` in the `.dproj` before `CodeGear.Delphi.Targets`. |
-| Translations | `python 3thParty\mvrCommon\tools\i18n.py update` / `check` in the project folder (options: `--src`, `--po`, `--name`). |
+| Translations | `python 3thParty\mvrCommon\tools\i18n.py update` / `check` in the project folder (options: `--src`, `--po`, `--name`; `--code --dfm` for a gettext-style project). |
 | Releases | `Import-Module 3thParty\mvrCommon\tools\Release.psm1` in the project's make-release script: `Get-ExeVersion`, `ConvertTo-MsiVersion`, `New-VersionJson`, `Write-Sha256Sums`, `Get-ResolvedIssuesMarkdown`, `Find-Tool`, `ConvertTo-LicenseRtf`. |
 | Download stats | Copy `templates\github\workflows\stats.yml` to `.github\workflows\`. |
 

@@ -28,4 +28,7 @@ consuming project when it moves its submodule past it.
 - mvr.UI.Theme: `IsActiveStyleDark` and `IsDarkColor` (#30).
 - `TUpdateCheck.ParseRelease` reads only JSON string values (a number, array or object is no version and no
   longer raises); `TGitHubRepo.ReleaseTagUrl` (#31).
+- tools/i18n.py for gettext-style projects: `--code` collects the constant `_()` arguments (a non-constant one is
+  a problem), `--dfm` the stored DFM texts; multi-line texts, a `list` command, and an existing catalogue keeps its
+  line endings (#32).
 - DUnitX tests (102) and `build.cmd` (Win64, Win32, Linux64 compile check).
