@@ -1,0 +1,9 @@
+{
+  "name": "MyApp",
+  "description": "What MyApp does, in one line",
+  "company": "mvanrijnen",
+  "copyright": "Maurits van Rijnen, MIT license",
+  "scheme": "date",
+  "counter": "continuous",
+  "language": "0409"
+}

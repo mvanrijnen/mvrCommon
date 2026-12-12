@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Folder for the .dcu files (all builds): $(DCUFolder)\$(ProductVersion)\$(ProjectName)\$(Platform)\$(Config).
+  DCUFolder is an IDE environment variable (Tools > Options > Environment Variables). On a command-line build
+  (rsvars.bat does not set ProductVersion) ProductVersion comes from $(BDS) and DCUFolder from the IDE's registry.
+  Without DCUFolder: .\$(Platform)\$(Config)\dcu.
+  Import it in the .dproj BEFORE CodeGear.Delphi.Targets, so this value wins over the one in the dproj:
+    <Import Project="3thParty\mvrCommon\tools\DcuOutput.props"/>
+  Origin: RDCManagerX (Tools\DcuOutput.props).
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProductVersion Condition="'$(ProductVersion)'=='' and '$(BDS)'!=''">$([System.IO.Path]::GetFileName($(BDS.TrimEnd('\'))))</ProductVersion>
+        <DCUFolder Condition="'$(DCUFolder)'=='' and '$(ProductVersion)'!=''">$([MSBuild]::GetRegistryValue('HKEY_CURRENT_USER\Software\Embarcadero\BDS\$(ProductVersion)\Environment Variables', 'DCUFolder'))</DCUFolder>
+        <DCC_DcuOutput Condition="'$(DCUFolder)'!=''">$(DCUFolder)\$(ProductVersion)\$(ProjectName)\$(Platform)\$(Config)</DCC_DcuOutput>
+        <DCC_DcuOutput Condition="'$(DCUFolder)'==''">.\$(Platform)\$(Config)\dcu</DCC_DcuOutput>
+    </PropertyGroup>
+</Project>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Version number for IDE and MSBuild builds: before the resources are compiled (BrccCompile),
+  mvrCommon\tools\NextVersion.ps1 writes <Name>.VersionInfo.rc and increments the build number (settings in the
+  project's version.config.json). A PreBuildEvent is too late: it runs after BrccCompile. Skipped for the IDE's
+  background compile (Kibitz / Code Insight).
+  Import it in the .dproj after CodeGear.Delphi.Targets:
+    <Import Project="3thParty\mvrCommon\tools\Version.targets"/>
+  A build cmd that calls dcc64 directly runs NextVersion.ps1 itself.
+  Origin: DesktopIconKeeper and RDCManagerX (tools\Version.targets).
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <Target Name="MvrNextVersion" BeforeTargets="BrccCompile" Condition="'$(KibitzCompile)'==''">
+        <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)NextVersion.ps1&quot; -ProjectDir &quot;$(MSBuildProjectDirectory)&quot;"/>
+    </Target>
+</Project>
