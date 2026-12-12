@@ -1,0 +1,17 @@
+# Changelog
+
+All changes to mvrCommon. Consumers pin the `stable` branch; a change marked **Breaking** needs a change in the
+consuming project when it moves its submodule past it.
+
+## Unreleased
+
+- Initial set of shared units, extracted and generalised from DesktopIconKeeper, RDCManagerX, IPTVGateway and
+  CoinTrader (see `docs/units.md`):
+  - core: Lang, Log, LogRing, Time, Files, Version, UpdateCheck, Crypto, Backoff, AuthThrottle, Url, Worker,
+    CallbackGuard
+  - win: DllSearch, PinnedDll, Http, UpdateCheck, Autostart, SingleInstance, Shell, ConsoleHost, EventLog
+  - ui: Theme
+- Tools: NextVersion.ps1 + Version.targets (version.config.json), DcuOutput.props, i18n.py, Release.psm1,
+  promote-stable.ps1, setup-consumer.ps1.
+- Templates: download stats workflow, `mvrcommon` Claude Code skill, CLAUDE.md section for consumers.
+- DUnitX tests (75) and `build.cmd` (Win64, Win32, Linux64 compile check).

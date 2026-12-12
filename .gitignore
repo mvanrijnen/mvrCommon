@@ -1,0 +1,14 @@
+# Build output (build.cmd) and Delphi IDE files
+.Output/
+__history/
+__recovery/
+*.dcu
+*.o
+*.local
+*.identcache
+*.dsk
+*.stat
+*.res
+*.exe
+*.map
+tools/__pycache__/
