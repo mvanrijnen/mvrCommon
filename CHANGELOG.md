@@ -19,4 +19,5 @@ consuming project when it moves its submodule past it.
 - Build-up phase documented: stable is kept equal to main until the base is complete (#23).
 - docs/connect-prompt.md (also in README): a Claude Code prompt that connects a project by itself (#24).
 - Rule for what belongs in mvrCommon, in CLAUDE.md, conventions, the consumer section and the prompt (#25).
+- tools/ClaudeSessions.ps1: opens one Claude Code session per project in Windows Terminal (#26).
 - DUnitX tests (75) and `build.cmd` (Win64, Win32, Linux64 compile check).

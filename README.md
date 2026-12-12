@@ -26,7 +26,7 @@ It is a library, not an application: there are no releases. The projects include
 | `src/ui` | `mvr.UI.*`: VCL: light/dark/system theme |
 | `styles` | The VCL styles for `mvr.UI.Theme` |
 | `lang` | English catalogue of the units' Dutch UI texts |
-| `tools` | Version numbering, DCU output, i18n, release helpers, promotion to `stable`, consumer setup |
+| `tools` | Version numbering, DCU output, i18n, release helpers, promotion to `stable`, consumer setup, a launcher for one Claude Code session per project |
 | `templates` | GitHub workflow (download stats), Claude Code skill and CLAUDE.md section for consuming projects |
 | `tests` | DUnitX tests of every unit |
 | `docs` | [Units](docs/units.md), [using it in a project](docs/consuming.md), [conventions](docs/conventions.md), [tools](docs/tools.md) |

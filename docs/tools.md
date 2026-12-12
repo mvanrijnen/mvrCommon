@@ -41,6 +41,12 @@ PowerShell module for make-release scripts: `Get-ExeVersion`, `ConvertTo-MsiVers
 Connects a project to mvrCommon (submodule on `stable`, `mvrcommon` skill, CLAUDE.md section); safe to re-run.
 See [consuming.md](consuming.md).
 
+## ClaudeSessions.ps1
+
+Opens one Claude Code session per project in Windows Terminal tabs (after `claude update`): every tab starts in
+its project folder with the project name as title. Copy it outside the repositories, list your projects in the
+SESSIONS block (name, folder, optional profile, tab colour and command) and run it.
+
 ## promote-stable.ps1 (in mvrCommon)
 
 ```

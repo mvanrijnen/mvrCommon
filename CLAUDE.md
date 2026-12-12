@@ -56,7 +56,7 @@ releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
 | `src\core`, `src\win`, `src\ui` | The units (catalogue: `docs\units.md`) |
 | `lang\en.po` | English catalogue, embedded by consumers as `MVR_LANG_EN` |
 | `styles\` | VCL styles for `mvr.UI.Theme` |
-| `tools\` | `NextVersion.ps1`, `Version.targets`, `DcuOutput.props`, `i18n.py`, `Release.psm1`, `promote-stable.ps1`, `setup-consumer.ps1`, `consumers.json` |
+| `tools\` | `NextVersion.ps1`, `Version.targets`, `DcuOutput.props`, `i18n.py`, `Release.psm1`, `promote-stable.ps1`, `setup-consumer.ps1`, `consumers.json`, `ClaudeSessions.ps1` |
 | `templates\` | `stats.yml`, the `mvrcommon` skill and the CLAUDE.md section for consumers, `version.config.json` |
 | `tests\` | DUnitX console runner `mvrCommonTests.dpr` |
 | `docs\` | `units.md`, `consuming.md`, `conventions.md`, `tools.md` |
