@@ -11,7 +11,8 @@ unit mvr.UI.Theme;
       Windows11ModernDark  VCLSTYLE "3thParty\\mvrCommon\\styles\\Windows11ModernDark.vsf"
   - TStyleManager.TrySetStyle recreates all windows; a hidden form that registered for notifications (session,
     display) must register again in CreateWnd/DestroyWnd.
-  - A style that is not embedded falls back to the plain "Windows" style. }
+  - A style that is not embedded falls back to the plain "Windows" style.
+  - Controls that paint themselves (StyleElements = []) can ask IsActiveStyleDark for their own colours. }
 
 interface
 
@@ -33,6 +34,10 @@ function SystemUsesDarkTheme: Boolean;
 function IsDarkTheme(const ATheme: TUiTheme): Boolean;
 /// <summary>Activates the VCL style for ATheme. True when the style changed.</summary>
 function ApplyTheme(const ATheme: TUiTheme): Boolean;
+/// <summary>Is the active VCL style dark (judged by its window colour)?</summary>
+function IsActiveStyleDark: Boolean;
+/// <summary>Is an RGB colour dark (perceived brightness below half)?</summary>
+function IsDarkColor(const AColor: Cardinal): Boolean;
 
 implementation
 
@@ -40,6 +45,7 @@ uses
   Winapi.Windows,
   System.SysUtils,
   System.Win.Registry,
+  Vcl.Graphics,
   Vcl.Styles, // registers the style engine and loads the embedded VCLSTYLE resources
   Vcl.Themes;
 
@@ -49,6 +55,12 @@ const
   scFallbackStyle = 'Windows';
   scPersonalizeKey = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize';
   scAppsUseLightTheme = 'AppsUseLightTheme';
+  // ITU-R BT.601 luma weights (per mille) and the threshold of a dark colour.
+  cRedWeight = 299;
+  cGreenWeight = 587;
+  cBlueWeight = 114;
+  cWeightTotal = 1000;
+  cDarkThreshold = 128;
 
 function UiThemeFromName(const AName: string): TUiTheme;
 begin
@@ -123,6 +135,17 @@ begin
   begin
     Result := TStyleManager.TrySetStyle(lStyleName, False);
   end;
+end;
+
+function IsDarkColor(const AColor: Cardinal): Boolean;
+begin
+  Result := (GetRValue(AColor) * cRedWeight + GetGValue(AColor) * cGreenWeight + GetBValue(AColor) * cBlueWeight)
+    div cWeightTotal < cDarkThreshold;
+end;
+
+function IsActiveStyleDark: Boolean;
+begin
+  Result := IsDarkColor(ColorToRGB(TStyleManager.ActiveStyle.GetSystemColor(clWindow)));
 end;
 
 end.

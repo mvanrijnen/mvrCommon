@@ -1,7 +1,7 @@
 unit mvr.Tests.Runtime;
 
-{ Tests of the runtime units: Files, Log, LogRing, CallbackGuard, Worker. They use a temporary folder that is
-  removed afterwards. }
+{ Tests of the runtime units: Files, Log, LogRing, CallbackGuard, Worker, Theme (pure parts). They use a temporary
+  folder that is removed afterwards. }
 
 interface
 
@@ -62,6 +62,15 @@ type
     procedure WorkerReportsFailedStart;
   end;
 
+  [TestFixture]
+  TThemeTests = class
+  public
+    [Test]
+    procedure DarkColorsAreRecognised;
+    [Test]
+    procedure ThemeNamesRoundTrip;
+  end;
+
 implementation
 
 uses
@@ -73,7 +82,8 @@ uses
   mvr.Core.Files,
   mvr.Core.Log,
   mvr.Core.LogRing,
-  mvr.Core.Worker;
+  mvr.Core.Worker,
+  mvr.UI.Theme;
 
 function NewTempDir: string;
 begin
@@ -334,9 +344,34 @@ begin
   end;
 end;
 
+{ TThemeTests }
+
+procedure TThemeTests.DarkColorsAreRecognised;
+begin
+  // Colours as $00BBGGRR (TColorRef).
+  Assert.IsTrue(IsDarkColor($00000000), 'black');
+  Assert.IsTrue(IsDarkColor($00202020), 'dark grey');
+  Assert.IsFalse(IsDarkColor($00FFFFFF), 'white');
+  Assert.IsFalse(IsDarkColor($00F0F0F0), 'light grey');
+  Assert.IsTrue(IsDarkColor($00FF0000), 'pure blue is dark');
+  Assert.IsFalse(IsDarkColor($0000FFFF), 'yellow is light');
+end;
+
+procedure TThemeTests.ThemeNamesRoundTrip;
+var
+  lTheme: TUiTheme;
+begin
+  for lTheme := Low(TUiTheme) to High(TUiTheme) do
+  begin
+    Assert.AreEqual(Ord(lTheme), Ord(UiThemeFromName(cUiThemeNames[lTheme])));
+  end;
+  Assert.AreEqual(Ord(TUiTheme.System), Ord(UiThemeFromName('unknown')));
+end;
+
 initialization
   TDUnitX.RegisterTestFixture(TFilesTests);
   TDUnitX.RegisterTestFixture(TLogTests);
   TDUnitX.RegisterTestFixture(TThreadingTests);
+  TDUnitX.RegisterTestFixture(TThemeTests);
 
 end.

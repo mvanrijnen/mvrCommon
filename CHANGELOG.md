@@ -25,4 +25,5 @@ consuming project when it moves its submodule past it.
   now also knows fe80::/10, 0.0.0.0/8, `::`, expanded and hex IPv4-mapped forms, and refuses malformed IPv6;
   `ClientAddressKey` keys an IPv4-mapped address as its IPv4 (#28).
 - mvr.Core.Lang: `TranslateComponent`/`TranslateComponentWith` translate the stored designer texts of a form (#29).
-- DUnitX tests (101) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- mvr.UI.Theme: `IsActiveStyleDark` and `IsDarkColor` (#30).
+- DUnitX tests (102) and `build.cmd` (Win64, Win32, Linux64 compile check).

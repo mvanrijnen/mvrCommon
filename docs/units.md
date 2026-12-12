@@ -39,7 +39,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 
 | Unit | Main types and routines | Replaces |
 |---|---|---|
-| `mvr.UI.Theme` | `TUiTheme` (System/Light/Dark), `ApplyTheme`, `IsDarkTheme`, `SystemUsesDarkTheme`, `UiThemeFromName` | `RdcmX.UI.Theme`, `IconKeeper.UI.Theme` |
+| `mvr.UI.Theme` | `TUiTheme` (System/Light/Dark), `ApplyTheme`, `IsDarkTheme`, `SystemUsesDarkTheme`, `UiThemeFromName`, `IsActiveStyleDark`, `IsDarkColor` | `RdcmX.UI.Theme`, `IconKeeper.UI.Theme` |
 
 ## Not (yet) shared, on purpose
 
