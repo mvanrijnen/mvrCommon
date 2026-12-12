@@ -7,7 +7,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 
 | Unit | Main types and routines | Replaces |
 |---|---|---|
-| `mvr.Core.Lang` | `TUiLanguage` (System/Dutch/English), `_()`, `SetUiLanguage`, `ResolveLanguageCode`, `SystemLanguageCode`, `UiLanguageFromName`, `ParsePoCatalogue` | `IconKeeper.Core.Lang`, `RdcmX.Lang` |
+| `mvr.Core.Lang` | `TUiLanguage` (System/Dutch/English), `_()`, `SetUiLanguage`, `ResolveLanguageCode`, `SystemLanguageCode`, `UiLanguageFromName`, `ParsePoCatalogue`, `TranslateComponent`/`TranslateComponentWith` (stored designer texts of a form, RTTI only) | `IconKeeper.Core.Lang`, `RdcmX.Lang` |
 | `mvr.Core.Log` | `TLogger` (levels, Format overloads, `Exception`, rotation `MaxSizeBytes`/`BackupCount`, `UseUtc`, `OnLine` hook), `TLogLevel` | `IconKeeper.Core.Log`, `TRdcLog`, `CoinTrader.Core.Log` (file part) |
 | `mvr.Core.LogRing` | `TLogRing` (last N lines in memory, `Since(seq, minLevel, max)` for polling log views), `TLogRingLine` | `TLogRing` (IPTVGateway), the recent-lines buffer of `CoinTrader.Core.Log` |
 | `mvr.Core.Time` | `NowUtc`, `TClockFunc`/`SystemClock`, `ToIso8601Utc`, `TryIso8601ToUtc`, `UnixMsToUtc`, `UtcToUnixMs`, `UtcToLocal`, `MonotonicMs` | `CoinTrader.Core.Time`, IPTV `DateTimeToIsoUtc`/`NowUtc`, Bitvavo Unix-ms helpers |

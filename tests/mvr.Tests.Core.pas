@@ -1,6 +1,6 @@
 unit mvr.Tests.Core;
 
-{ Tests of the pure core units: Version, UpdateCheck, Time, Lang (catalogue parsing), Backoff. }
+{ Tests of the pure core units: Version, UpdateCheck, Time, Lang (catalogue parsing, designer texts), Backoff. }
 
 interface
 
@@ -71,6 +71,8 @@ type
     procedure SkipsHeaderAndEmptyTranslations;
     [Test]
     procedure UntranslatedTextIsReturnedUnchanged;
+    [Test]
+    procedure TranslatesStoredDesignerTexts;
   end;
 
   [TestFixture]
@@ -87,6 +89,7 @@ type
 implementation
 
 uses
+  System.Classes,
   System.DateUtils,
   System.Generics.Collections,
   System.SysUtils,
@@ -99,6 +102,45 @@ uses
 const
   scOwner = 'mvanrijnen';
   scName = 'Example';
+
+type
+  /// <summary>A component with the published text properties of a designer control.</summary>
+  TTextComponent = class(TComponent)
+  private
+    FCaption: string;
+    FHint: string;
+    FTitle: string;
+    FItems: TStrings;
+    FItemIndex: Integer;
+    procedure SetItems(const AValue: TStrings);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+  published
+    property Caption: string read FCaption write FCaption;
+    property Hint: string read FHint write FHint;
+    property Title: string read FTitle write FTitle stored False;
+    property Items: TStrings read FItems write SetItems;
+    property ItemIndex: Integer read FItemIndex write FItemIndex;
+  end;
+
+constructor TTextComponent.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FItems := TStringList.Create;
+  FItemIndex := -1;
+end;
+
+destructor TTextComponent.Destroy;
+begin
+  FreeAndNil(FItems);
+  inherited Destroy;
+end;
+
+procedure TTextComponent.SetItems(const AValue: TStrings);
+begin
+  FItems.Assign(AValue);
+end;
 
 { TVersionTests }
 
@@ -276,6 +318,47 @@ procedure TLangTests.UntranslatedTextIsReturnedUnchanged;
 begin
   SetUiLanguage('nl');
   Assert.AreEqual('Niet vertaald', _('Niet vertaald'));
+end;
+
+procedure TLangTests.TranslatesStoredDesignerTexts;
+var
+  lCatalogue: TDictionary<string, string>;
+  lControl: TTextComponent;
+  lForm: TComponent;
+begin
+  lCatalogue := nil;
+  lForm := nil;
+  try
+    lCatalogue := TDictionary<string, string>.Create;
+    lCatalogue.Add('Opslaan', 'Save');
+    lCatalogue.Add('Hulp', 'Help');
+    lCatalogue.Add('Titel', 'Title');
+    lCatalogue.Add('Licht', 'Light');
+    lCatalogue.Add('Donker', 'Dark');
+    lForm := TComponent.Create(nil);
+    lControl := TTextComponent.Create(lForm);
+    lControl.Caption := '&Opslaan';
+    lControl.Hint := 'Hulp';
+    lControl.Title := 'Titel';
+    lControl.Items.Add('Licht');
+    lControl.Items.Add('Donker');
+    lControl.ItemIndex := 1;
+    TranslateComponentWith(lForm, lCatalogue);
+    // An owned component is reached, the accelerator does not stop the lookup, not stored values stay as they are.
+    Assert.AreEqual('Save', lControl.Caption);
+    Assert.AreEqual('Help', lControl.Hint);
+    Assert.AreEqual('Titel', lControl.Title);
+    Assert.AreEqual('Light', lControl.Items[0]);
+    Assert.AreEqual('Dark', lControl.Items[1]);
+    Assert.AreEqual(1, lControl.ItemIndex);
+    // Without a catalogue (Dutch) nothing changes.
+    lControl.Caption := 'Opslaan';
+    TranslateComponentWith(lForm, nil);
+    Assert.AreEqual('Opslaan', lControl.Caption);
+  finally
+    FreeAndNil(lForm);
+    FreeAndNil(lCatalogue);
+  end;
 end;
 
 { TBackoffTests }

@@ -24,4 +24,5 @@ consuming project when it moves its submodule past it.
 - TUrl parses IPv4/IPv6 fully (`TryParseIPv6`, `TryMappedIPv4`, `IsIpLiteral`, `StripBrackets`): `IsPrivateAddress`
   now also knows fe80::/10, 0.0.0.0/8, `::`, expanded and hex IPv4-mapped forms, and refuses malformed IPv6;
   `ClientAddressKey` keys an IPv4-mapped address as its IPv4 (#28).
-- DUnitX tests (76) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- mvr.Core.Lang: `TranslateComponent`/`TranslateComponentWith` translate the stored designer texts of a form (#29).
+- DUnitX tests (101) and `build.cmd` (Win64, Win32, Linux64 compile check).

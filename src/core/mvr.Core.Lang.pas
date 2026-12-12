@@ -14,11 +14,17 @@ unit mvr.Core.Lang;
   - The language is chosen at startup and may change while running (SetUiLanguage). Only the main thread switches;
     _ may be called from any thread as long as no switch is in progress.
   - Without a catalogue (Dutch) _ returns the source text unchanged.
+  - Designer forms (.dfm/.fmx): TranslateComponent translates the stored texts of a form and everything it owns
+    (Caption, Hint, TextHint, Title, Filter, Items, and Text of collection items such as status bar panels and list
+    view columns). Call it once while the form is created (VCL: in an overridden DoCreate, before OnCreate). Only
+    stored values are translated, so a control linked to an action keeps following its action. A DFM text whose
+    accelerator (&) differs from the catalogue entry is still found. RTTI only, no VCL dependency.
   - Cross-platform: Windows reads the display language with GetUserDefaultUILanguage, POSIX reads LANG. *)
 
 interface
 
 uses
+  System.Classes,
   System.Generics.Collections;
 
 type
@@ -49,6 +55,11 @@ function UiLanguageCode: string;
 function _(const AText: string): string;
 /// <summary>Reads a .po catalogue (msgid/msgstr with continuation lines) into ACatalogue. Empty msgstr and the header are skipped.</summary>
 procedure ParsePoCatalogue(const AText: string; const ACatalogue: TDictionary<string, string>);
+/// <summary>Translates the stored designer texts of AComponent and everything it owns with the active catalogue.
+/// Does nothing while the language is Dutch.</summary>
+procedure TranslateComponent(const AComponent: TComponent);
+/// <summary>Same as TranslateComponent with an explicit catalogue (nil = nothing to do); for tests and tools.</summary>
+procedure TranslateComponentWith(const AComponent: TComponent; const ACatalogue: TDictionary<string, string>);
 
 implementation
 
@@ -56,8 +67,8 @@ uses
   {$IFDEF MSWINDOWS}
   Winapi.Windows,
   {$ENDIF}
-  System.Classes,
   System.SysUtils,
+  System.TypInfo,
   System.Types;
 
 const
@@ -66,6 +77,10 @@ const
   scMsgId = 'msgid ';
   scMsgStr = 'msgstr ';
   cByteOrderMark = #$FEFF;
+  scTextProperties: array[0..4] of string = ('Caption', 'Hint', 'TextHint', 'Title', 'Filter');
+  scCollectionTextProperty = 'Text';
+  scItemsProperty = 'Items';
+  scItemIndexProperty = 'ItemIndex';
 
 var
   GCatalogue: TDictionary<string, string>;
@@ -305,6 +320,187 @@ begin
   begin
     Result := AText;
   end;
+end;
+
+{ Removes the accelerator markers of a caption ('&Save' -> 'Save', '&&' -> '&'), like Vcl.Menus.StripHotkey
+  (not used here so the unit stays free of the VCL). }
+function StripAccelerators(const AText: string): string;
+var
+  lBuilder: TStringBuilder;
+  lIndex: Integer;
+begin
+  lBuilder := nil;
+  try
+    lBuilder := TStringBuilder.Create(Length(AText));
+    lIndex := 1;
+    while lIndex <= Length(AText) do
+    begin
+      if AText[lIndex] = '&' then
+      begin
+        if (lIndex < Length(AText)) and (AText[lIndex + 1] = '&') then
+        begin
+          lBuilder.Append('&');
+          Inc(lIndex);
+        end;
+      end
+      else
+      begin
+        lBuilder.Append(AText[lIndex]);
+      end;
+      Inc(lIndex);
+    end;
+    Result := lBuilder.ToString;
+  finally
+    FreeAndNil(lBuilder);
+  end;
+end;
+
+{ Like _, but also finds a designer text whose accelerator (&) differs from the catalogue entry. }
+function TranslateDesignerText(const AText: string; const ACatalogue: TDictionary<string, string>): string;
+var
+  lStripped: string;
+begin
+  Result := AText;
+  if AText = '' then
+    exit;
+  if ACatalogue.TryGetValue(AText, Result) then
+    exit;
+  lStripped := StripAccelerators(AText);
+  if (lStripped = AText) or not ACatalogue.TryGetValue(lStripped, Result) then
+  begin
+    Result := AText;
+  end;
+end;
+
+function IsTextProperty(const AName: string; const AIsCollectionItem: Boolean): Boolean;
+var
+  lName: string;
+begin
+  for lName in scTextProperties do
+  begin
+    if SameText(lName, AName) then
+      exit(True);
+  end;
+  Result := AIsCollectionItem and SameText(AName, scCollectionTextProperty);
+end;
+
+procedure TranslateStrings(const AOwner: TObject; const AStrings: TStrings; const ACatalogue: TDictionary<string, string>);
+var
+  lIndex: Integer;
+  lItemIndex: Integer;
+  lText: string;
+begin
+  // Replacing an item can reset the selection of a combo box or radio group: keep ItemIndex.
+  lItemIndex := -1;
+  if IsPublishedProp(AOwner, scItemIndexProperty) then
+  begin
+    lItemIndex := GetOrdProp(AOwner, scItemIndexProperty);
+  end;
+  AStrings.BeginUpdate;
+  try
+    for lIndex := 0 to AStrings.Count - 1 do
+    begin
+      lText := TranslateDesignerText(AStrings[lIndex], ACatalogue);
+      if lText <> AStrings[lIndex] then
+      begin
+        AStrings[lIndex] := lText;
+      end;
+    end;
+  finally
+    AStrings.EndUpdate;
+  end;
+  if (lItemIndex >= 0) and (lItemIndex < AStrings.Count) then
+  begin
+    SetOrdProp(AOwner, scItemIndexProperty, lItemIndex);
+  end;
+end;
+
+procedure TranslateObject(const AObject: TObject; const AIsCollectionItem: Boolean;
+  const ACatalogue: TDictionary<string, string>); forward;
+
+procedure TranslateCollection(const ACollection: TCollection; const ACatalogue: TDictionary<string, string>);
+var
+  lIndex: Integer;
+begin
+  for lIndex := 0 to ACollection.Count - 1 do
+  begin
+    TranslateObject(ACollection.Items[lIndex], True, ACatalogue);
+  end;
+end;
+
+procedure TranslateObject(const AObject: TObject; const AIsCollectionItem: Boolean;
+  const ACatalogue: TDictionary<string, string>);
+var
+  lCount: Integer;
+  lIndex: Integer;
+  lList: PPropList;
+  lName: string;
+  lProp: PPropInfo;
+  lText: string;
+  lValue: TObject;
+begin
+  if (AObject = nil) or (AObject.ClassInfo = nil) then
+    exit;
+  lCount := GetPropList(PTypeInfo(AObject.ClassInfo), lList);
+  try
+    for lIndex := 0 to lCount - 1 do
+    begin
+      lProp := lList[lIndex];
+      lName := string(lProp.Name);
+      case lProp.PropType^.Kind of
+        tkUString, tkLString, tkWString, tkString:
+          begin
+            if (lProp.SetProc <> nil) and IsTextProperty(lName, AIsCollectionItem) and IsStoredProp(AObject, lProp) then
+            begin
+              lText := GetStrProp(AObject, lProp);
+              if lText <> '' then
+              begin
+                SetStrProp(AObject, lProp, TranslateDesignerText(lText, ACatalogue));
+              end;
+            end;
+          end;
+        tkClass:
+          begin
+            lValue := GetObjectProp(AObject, lProp);
+            if lValue is TStrings then
+            begin
+              if SameText(lName, scItemsProperty) then
+              begin
+                TranslateStrings(AObject, TStrings(lValue), ACatalogue);
+              end;
+            end
+            else if lValue is TCollection then
+            begin
+              TranslateCollection(TCollection(lValue), ACatalogue);
+            end
+            else if (lValue is TComponent) and (csSubComponent in TComponent(lValue).ComponentStyle) then
+            begin
+              TranslateObject(lValue, False, ACatalogue);
+            end;
+          end;
+      end;
+    end;
+  finally
+    FreeMem(lList);
+  end;
+end;
+
+procedure TranslateComponentWith(const AComponent: TComponent; const ACatalogue: TDictionary<string, string>);
+var
+  lIndex: Integer;
+begin
+  if (AComponent = nil) or (ACatalogue = nil) then
+    exit;
+  TranslateObject(AComponent, False, ACatalogue);
+  for lIndex := 0 to AComponent.ComponentCount - 1 do
+  begin
+    TranslateComponentWith(AComponent.Components[lIndex], ACatalogue);
+  end;
+end;
+
+procedure TranslateComponent(const AComponent: TComponent);
+begin
+  TranslateComponentWith(AComponent, GCatalogue);
 end;
 
 initialization
