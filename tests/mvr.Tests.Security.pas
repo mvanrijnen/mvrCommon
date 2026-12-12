@@ -54,7 +54,31 @@ type
     [TestCase('v6public', '2001:db8::1,False')]
     [TestCase('mapped', '::ffff:192.168.1.1,True')]
     [TestCase('leadingzero', '010.0.0.1,False')]
+    [TestCase('thisnet', '0.0.0.0,True')]
+    [TestCase('cgnathigh', '100.127.255.255,True')]
+    [TestCase('cgnatabove', '100.128.0.1,False')]
+    [TestCase('cgnatbelow', '100.63.255.255,False')]
+    [TestCase('bracketed', '[::1],True')]
+    [TestCase('unspecified', '::,True')]
+    [TestCase('v6loopexpanded', '0:0:0:0:0:0:0:1,True')]
+    [TestCase('v6linkzone', 'fe80::1%eth0,True')]
+    [TestCase('v6linkhigh', 'febf::1,True')]
+    [TestCase('v6linkabove', 'fec0::1,False')]
+    [TestCase('v6ulafc', 'FC00::1,True')]
+    [TestCase('mappedpublic', '::ffff:8.8.8.8,False')]
+    [TestCase('mappedhex', '::FFFF:c0a8:0105,True')]
+    [TestCase('mappedcgnat', '::ffff:100.100.1.1,True')]
+    [TestCase('toomanygroups', '1:2:3:4:5:6:7:8:9,False')]
+    [TestCase('badhex', 'fc00:zz::1,False')]
+    [TestCase('twocompressed', 'fc00::1::2,False')]
+    [TestCase('name', 'nas.lan,False')]
+    [TestCase('empty', ',False')]
+    [TestCase('octet256', '256.1.1.1,False')]
     procedure PrivateAddress(const AAddress: string; const AExpected: Boolean);
+    [Test]
+    procedure IpLiteral;
+    [Test]
+    procedure ParseIPv6;
   end;
 
   [TestFixture]
@@ -76,6 +100,8 @@ type
     procedure ForwardedForOnlyFromTrustedProxy;
     [Test]
     procedure IPv6IsKeyedBySlash64;
+    [Test]
+    procedure MappedIPv4IsKeyedAsIPv4;
     [Test]
     procedure FullTableNeverDropsBlockedKeys;
   end;
@@ -184,6 +210,38 @@ end;
 procedure TUrlTests.PrivateAddress(const AAddress: string; const AExpected: Boolean);
 begin
   Assert.AreEqual(AExpected, TUrl.IsPrivateAddress(AAddress));
+end;
+
+procedure TUrlTests.IpLiteral;
+begin
+  Assert.IsTrue(TUrl.IsIpLiteral('10.0.0.1'), 'IPv4');
+  Assert.IsTrue(TUrl.IsIpLiteral('[2001:db8::1]'), 'bracketed IPv6');
+  Assert.IsTrue(TUrl.IsIpLiteral('::ffff:1.2.3.4'), 'IPv4 tail');
+  Assert.IsFalse(TUrl.IsIpLiteral('0177.0.0.1'), '0177 = 127 in octal');
+  Assert.IsFalse(TUrl.IsIpLiteral('10.010.0.1'), '010 = 8 in octal');
+  Assert.IsFalse(TUrl.IsIpLiteral('1.2.3'), 'three parts');
+  Assert.IsFalse(TUrl.IsIpLiteral('example.com'), 'a name');
+  Assert.IsFalse(TUrl.IsIpLiteral('12345::1'), 'five hex digits');
+end;
+
+procedure TUrlTests.ParseIPv6;
+var
+  lWords: TArray<Word>;
+  lOctets: TArray<Byte>;
+begin
+  Assert.IsTrue(TUrl.TryParseIPv6('2001:db8::7', lWords));
+  Assert.AreEqual(8, Integer(Length(lWords)));
+  Assert.AreEqual(Integer($2001), Integer(lWords[0]));
+  Assert.AreEqual(0, Integer(lWords[2]));
+  Assert.AreEqual(7, Integer(lWords[7]));
+  Assert.IsTrue(TUrl.TryParseIPv6('::ffff:192.168.1.5', lWords));
+  Assert.IsTrue(TUrl.TryMappedIPv4(lWords, lOctets));
+  Assert.AreEqual(192, Integer(lOctets[0]));
+  Assert.AreEqual(5, Integer(lOctets[3]));
+  Assert.IsTrue(TUrl.TryParseIPv6('2001:db8::1', lWords));
+  Assert.IsFalse(TUrl.TryMappedIPv4(lWords, lOctets), 'not mapped');
+  Assert.IsFalse(TUrl.TryParseIPv6('1:2:3:4:5:6:7', lWords), 'seven groups without ::');
+  Assert.IsFalse(TUrl.TryParseIPv6('1:2:3:4::5:6:7:8', lWords), ':: must stand for at least one group');
 end;
 
 { TAuthThrottleTests }
@@ -305,6 +363,15 @@ begin
   Assert.AreEqual(ClientAddressKey('2001:db8:1:2::5'), ClientAddressKey('[2001:db8:1:2:ffff:ffff:ffff:ffff]'));
   Assert.AreEqual('2001:db8:0:0::/64', ClientAddressKey('2001:db8::1'));
   Assert.AreEqual('1.2.3.4', ClientAddressKey('1.2.3.4'));
+end;
+
+procedure TAuthThrottleTests.MappedIPv4IsKeyedAsIPv4;
+begin
+  Assert.AreEqual('192.168.1.5', ClientAddressKey('::ffff:192.168.1.5'));
+  Assert.AreEqual('192.168.1.5', ClientAddressKey('[::FFFF:c0a8:0105]'));
+  Assert.AreEqual('fe80:0:0:0::/64', ClientAddressKey('fe80::1%eth0'));
+  Assert.AreEqual('10.0.0.1', ClientAddressKey(' 10.0.0.1 '));
+  Assert.AreEqual('garbage', ClientAddressKey('garbage'));
 end;
 
 procedure TAuthThrottleTests.FullTableNeverDropsBlockedKeys;

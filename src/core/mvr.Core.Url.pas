@@ -28,10 +28,23 @@ type
     class function IsHostOrSubdomain(const AUrl, AHost: string): Boolean; static;
     /// <summary>IPv4 in 127.0.0.0/8 in canonical notation (no leading zeros, no 0.0.0.0).</summary>
     class function IsLoopbackIPv4(const AAddress: string): Boolean; static;
-    /// <summary>Loopback, private (RFC 1918), link-local, CGNAT (100.64/10) or IPv6 loopback/ULA/link-local.</summary>
+    /// <summary>Loopback, "this network" (0/8), private (RFC 1918), link-local, CGNAT (100.64/10), or IPv6
+    /// unspecified/loopback/ULA (fc00::/7)/link-local (fe80::/10); an IPv4-mapped IPv6 address (::ffff:a.b.c.d, also
+    /// in hex form) counts as its IPv4 address. Brackets and an IPv6 zone index (%eth0) are allowed. Anything that
+    /// does not parse as an address (a host name, 010.0.0.1) is not private.</summary>
     class function IsPrivateAddress(const AAddress: string): Boolean; static;
-    /// <summary>Parses canonical dotted IPv4 into 4 bytes.</summary>
+    /// <summary>Parses canonical dotted IPv4 into 4 bytes. A leading zero is refused: inet_aton reads 010 as octal,
+    /// so a check and the socket would disagree on the address.</summary>
     class function TryParseIPv4(const AAddress: string; out AOctets: TArray<Byte>): Boolean; static;
+    /// <summary>Parses an IPv6 literal (no brackets; a zone index is dropped) into its 8 words: "::" at most once,
+    /// 1-4 hex digits per group, an optional dotted IPv4 tail.</summary>
+    class function TryParseIPv6(const AAddress: string; out AWords: TArray<Word>): Boolean; static;
+    /// <summary>Is AWords an IPv4-mapped address (::ffff:a.b.c.d)? AOctets = its IPv4 part.</summary>
+    class function TryMappedIPv4(const AWords: TArray<Word>; out AOctets: TArray<Byte>): Boolean; static;
+    /// <summary>Is AHost an IPv4 or IPv6 literal (IPv6 with or without brackets)?</summary>
+    class function IsIpLiteral(const AHost: string): Boolean; static;
+    /// <summary>AHost trimmed, without the brackets of an IPv6 literal.</summary>
+    class function StripBrackets(const AHost: string): string; static;
   end;
 
 implementation
@@ -41,10 +54,80 @@ uses
 
 const
   cIPv4Parts = 4;
-  scIPv6Loopback = '::1';
-  scIPv4MappedPrefix = '::ffff:';
-  scIPv6UlaPrefixes: array[0..1] of string = ('fc', 'fd');
-  scIPv6LinkLocalPrefix = 'fe80:';
+  cIPv4MaxOctet = 255;
+  cIPv4MaxDigits = 3;
+  cIPv6Words = 8;
+  cIPv6MaxHexDigits = 4;
+  cIPv6MappedIndex = 5; // ::ffff:a.b.c.d = words 0..4 zero, word 5 = $FFFF
+  cIPv6MappedWord = $FFFF;
+  cIPv6UlaMask = $FE00; // fc00::/7
+  cIPv6UlaPrefix = $FC00;
+  cIPv6LinkLocalMask = $FFC0; // fe80::/10
+  cIPv6LinkLocalPrefix = $FE80;
+  cIPv6LoopbackLast = 1;
+  cBitsPerByte = 8;
+  cByteMask = $FF;
+  cOctetThisNet = 0;
+  cOctetPrivateA = 10;
+  cOctetLoopback = 127;
+  cOctetLinkLocalA = 169;
+  cOctetLinkLocalB = 254;
+  cOctetPrivateB = 172;
+  cOctetPrivateBMin = 16;
+  cOctetPrivateBMax = 31;
+  cOctetPrivateC = 192;
+  cOctetPrivateCB = 168;
+  cOctetSharedA = 100; // 100.64.0.0/10 (RFC 6598 shared address space / CGNAT, Tailscale)
+  cOctetSharedMask = $C0;
+  cOctetSharedPrefix = 64;
+  scZoneSeparator = '%';
+  scWordSeparator = ':';
+  scCompressed = '::';
+  scHexPrefix = '$';
+
+function IsPrivateIPv4(const AOctets: TArray<Byte>): Boolean;
+begin
+  Result := (AOctets[0] = cOctetThisNet) or (AOctets[0] = cOctetPrivateA) or (AOctets[0] = cOctetLoopback)
+    or ((AOctets[0] = cOctetLinkLocalA) and (AOctets[1] = cOctetLinkLocalB))
+    or ((AOctets[0] = cOctetPrivateB) and (AOctets[1] >= cOctetPrivateBMin) and (AOctets[1] <= cOctetPrivateBMax))
+    or ((AOctets[0] = cOctetPrivateC) and (AOctets[1] = cOctetPrivateCB))
+    or ((AOctets[0] = cOctetSharedA) and ((AOctets[1] and cOctetSharedMask) = cOctetSharedPrefix));
+end;
+
+// The 16-bit words of one ':'-separated run ('' = none); a trailing a.b.c.d gives two words.
+function TryParseIPv6Run(const ARun: string; const AAllowIPv4Tail: Boolean; out AWords: TArray<Word>): Boolean;
+var
+  lGroups: TArray<string>;
+  lOctets: TArray<Byte>;
+  lChar: Char;
+  i: Integer;
+begin
+  Result := False;
+  AWords := nil;
+  if ARun = '' then
+    exit(True);
+  lGroups := ARun.Split([scWordSeparator]);
+  for i := 0 to High(lGroups) do
+  begin
+    if AAllowIPv4Tail and (i = High(lGroups)) and lGroups[i].Contains('.') then
+    begin
+      if not TUrl.TryParseIPv4(lGroups[i], lOctets) then
+        exit;
+      AWords := AWords + [Word((lOctets[0] shl cBitsPerByte) or lOctets[1]),
+        Word((lOctets[2] shl cBitsPerByte) or lOctets[3])];
+      Continue;
+    end;
+    if (lGroups[i] = '') or (Length(lGroups[i]) > cIPv6MaxHexDigits) then
+      exit;
+    for lChar in lGroups[i] do
+    begin
+      if not CharInSet(lChar, ['0'..'9', 'a'..'f', 'A'..'F']) then
+        exit;
+    end;
+    AWords := AWords + [Word(StrToInt(scHexPrefix + lGroups[i]))];
+  end;
+  Result := True;
+end;
 
 class function TUrl.Host(const AUrl: string): string;
 var
@@ -132,21 +215,125 @@ end;
 class function TUrl.TryParseIPv4(const AAddress: string; out AOctets: TArray<Byte>): Boolean;
 var
   lParts: TArray<string>;
+  lChar: Char;
   lValue: Integer;
   i: Integer;
 begin
+  Result := False;
   SetLength(AOctets, cIPv4Parts);
   lParts := AAddress.Split(['.']);
-  Result := Length(lParts) = cIPv4Parts;
-  if not Result then
+  if Length(lParts) <> cIPv4Parts then
     exit;
   for i := 0 to cIPv4Parts - 1 do
   begin
-    // lParts[i] = IntToStr(lValue): no leading zeros (octal ambiguity), no sign, no spaces.
-    if not TryStrToInt(lParts[i], lValue) or (lValue < 0) or (lValue > 255) or (lParts[i] <> IntToStr(lValue)) then
-      exit(False);
-    AOctets[i] := lValue;
+    // Digits only, no leading zero (octal ambiguity), no sign, no spaces.
+    if (lParts[i] = '') or (Length(lParts[i]) > cIPv4MaxDigits) then
+      exit;
+    if (Length(lParts[i]) > 1) and (lParts[i][1] = '0') then
+      exit;
+    for lChar in lParts[i] do
+    begin
+      if not CharInSet(lChar, ['0'..'9']) then
+        exit;
+    end;
+    lValue := StrToInt(lParts[i]);
+    if lValue > cIPv4MaxOctet then
+      exit;
+    AOctets[i] := Byte(lValue);
   end;
+  Result := True;
+end;
+
+class function TUrl.TryParseIPv6(const AAddress: string; out AWords: TArray<Word>): Boolean;
+var
+  lText: string;
+  lPos: Integer;
+  lHead: TArray<Word>;
+  lTail: TArray<Word>;
+  i: Integer;
+begin
+  Result := False;
+  AWords := nil;
+  lText := AAddress;
+  lPos := lText.IndexOf(scZoneSeparator);
+  if lPos >= 0 then
+  begin
+    lText := lText.Substring(0, lPos);
+  end;
+  if not lText.Contains(scWordSeparator) then
+    exit;
+  lPos := lText.IndexOf(scCompressed);
+  if lPos >= 0 then
+  begin
+    if lText.IndexOf(scCompressed, lPos + 1) >= 0 then
+      exit; // "::" at most once
+    if not TryParseIPv6Run(lText.Substring(0, lPos), False, lHead)
+      or not TryParseIPv6Run(lText.Substring(lPos + Length(scCompressed)), True, lTail) then
+      exit;
+    if Length(lHead) + Length(lTail) > cIPv6Words - 1 then
+      exit;
+    SetLength(AWords, cIPv6Words);
+    for i := 0 to cIPv6Words - 1 do
+    begin
+      AWords[i] := 0;
+    end;
+    for i := 0 to High(lHead) do
+    begin
+      AWords[i] := lHead[i];
+    end;
+    for i := 0 to High(lTail) do
+    begin
+      AWords[cIPv6Words - Length(lTail) + i] := lTail[i];
+    end;
+  end
+  else if not TryParseIPv6Run(lText, True, AWords) or (Length(AWords) <> cIPv6Words) then
+  begin
+    AWords := nil;
+    exit;
+  end;
+  Result := True;
+end;
+
+class function TUrl.TryMappedIPv4(const AWords: TArray<Word>; out AOctets: TArray<Byte>): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  AOctets := nil;
+  if Length(AWords) <> cIPv6Words then
+    exit;
+  for i := 0 to cIPv6MappedIndex - 1 do
+  begin
+    if AWords[i] <> 0 then
+      exit;
+  end;
+  if AWords[cIPv6MappedIndex] <> cIPv6MappedWord then
+    exit;
+  SetLength(AOctets, cIPv4Parts);
+  AOctets[0] := Byte(AWords[6] shr cBitsPerByte);
+  AOctets[1] := Byte(AWords[6] and cByteMask);
+  AOctets[2] := Byte(AWords[7] shr cBitsPerByte);
+  AOctets[3] := Byte(AWords[7] and cByteMask);
+  Result := True;
+end;
+
+class function TUrl.StripBrackets(const AHost: string): string;
+begin
+  Result := AHost.Trim;
+  if Result.StartsWith('[') and Result.EndsWith(']') then
+  begin
+    Result := Result.Substring(1, Length(Result) - 2);
+  end;
+end;
+
+class function TUrl.IsIpLiteral(const AHost: string): Boolean;
+var
+  lOctets: TArray<Byte>;
+  lWords: TArray<Word>;
+  lHost: string;
+begin
+  lHost := StripBrackets(AHost);
+  Result := TryParseIPv4(lHost, lOctets) or TryParseIPv6(lHost, lWords);
 end;
 
 class function TUrl.IsLoopbackIPv4(const AAddress: string): Boolean;
@@ -158,38 +345,30 @@ end;
 
 class function TUrl.IsPrivateAddress(const AAddress: string): Boolean;
 var
-  lAddress: string;
+  lHost: string;
   lOctets: TArray<Byte>;
-  lPrefix: string;
+  lWords: TArray<Word>;
+  i: Integer;
 begin
-  lAddress := LowerCase(Trim(AAddress));
-  if lAddress.StartsWith('[') and lAddress.EndsWith(']') then
-  begin
-    lAddress := Copy(lAddress, 2, Length(lAddress) - 2);
-  end;
-  if lAddress.StartsWith(scIPv4MappedPrefix) then
-  begin
-    lAddress := Copy(lAddress, Length(scIPv4MappedPrefix) + 1, MaxInt);
-  end;
-  if TryParseIPv4(lAddress, lOctets) then
-  begin
-    Result := (lOctets[0] = 127) or (lOctets[0] = 10)
-      or ((lOctets[0] = 172) and (lOctets[1] >= 16) and (lOctets[1] <= 31))
-      or ((lOctets[0] = 192) and (lOctets[1] = 168))
-      or ((lOctets[0] = 169) and (lOctets[1] = 254))
-      or ((lOctets[0] = 100) and (lOctets[1] >= 64) and (lOctets[1] <= 127));
-    exit;
-  end;
-  if not lAddress.Contains(':') then
+  lHost := StripBrackets(AAddress);
+  if TryParseIPv4(lHost, lOctets) then
+    exit(IsPrivateIPv4(lOctets));
+  if not TryParseIPv6(lHost, lWords) then
     exit(False);
-  if (lAddress = scIPv6Loopback) or lAddress.StartsWith(scIPv6LinkLocalPrefix) then
-    exit(True);
-  for lPrefix in scIPv6UlaPrefixes do
+  // ::ffff:a.b.c.d is an IPv4 client seen through an IPv6 socket.
+  if TryMappedIPv4(lWords, lOctets) then
+    exit(IsPrivateIPv4(lOctets));
+  // :: (unspecified) and ::1 (loopback).
+  Result := True;
+  for i := 0 to cIPv6Words - 2 do
   begin
-    if lAddress.StartsWith(lPrefix) and (Pos(':', lAddress) = 5) then
-      exit(True);
+    if lWords[i] <> 0 then
+      Result := False;
   end;
-  Result := False;
+  if Result and ((lWords[cIPv6Words - 1] = 0) or (lWords[cIPv6Words - 1] = cIPv6LoopbackLast)) then
+    exit;
+  Result := ((lWords[0] and cIPv6UlaMask) = cIPv6UlaPrefix)
+    or ((lWords[0] and cIPv6LinkLocalMask) = cIPv6LinkLocalPrefix);
 end;
 
 end.

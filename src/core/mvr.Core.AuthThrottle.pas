@@ -84,7 +84,8 @@ type
 
 /// <summary>All X-Forwarded-For header lines as one value, in order; blank lines dropped.</summary>
 function JoinForwardedFor(const ALines: TArray<string>): string;
-/// <summary>The address used in a key: IPv4 as is, IPv6 as its /64 prefix ("2001:db8:1:2::/64").</summary>
+/// <summary>The address used in a key: IPv4 as is, an IPv4-mapped IPv6 address as its IPv4, other IPv6 as its /64
+/// prefix ("2001:db8:1:2::/64"); anything that is no address trimmed and lower case.</summary>
 function ClientAddressKey(const AAddress: string): string;
 
 implementation
@@ -98,7 +99,6 @@ uses
 const
   cEvictDivisor = 10;
   cMsPerSec = 1000;
-  cIPv6Groups = 8;
   cIPv6PrefixGroups = 4;
   scKeySeparator = ':';
   scForwardedSeparator = ',';
@@ -125,64 +125,27 @@ end;
 
 function ClientAddressKey(const AAddress: string): string;
 var
-  lAddress: string;
-  lHalves: TArray<string>;
-  lLeft: TArray<string>;
-  lRight: TArray<string>;
-  lGroups: TArray<string>;
+  lHost: string;
+  lOctets: TArray<Byte>;
+  lWords: TArray<Word>;
   i: Integer;
 begin
-  lAddress := LowerCase(AAddress.Trim);
-  if lAddress.StartsWith('[') and lAddress.EndsWith(']') then
-  begin
-    lAddress := Copy(lAddress, 2, Length(lAddress) - 2);
-  end;
-  // A zone index (fe80::1%eth0) is not part of the address.
-  if Pos('%', lAddress) > 0 then
-  begin
-    lAddress := Copy(lAddress, 1, Pos('%', lAddress) - 1);
-  end;
-  if not lAddress.Contains(':') or lAddress.Contains('.') then
-    exit(lAddress);
-  // Expand "::" so the first four groups are known.
-  lHalves := lAddress.Split(['::']);
-  if Length(lHalves) > 2 then
-    exit(lAddress);
-  lLeft := nil;
-  lRight := nil;
-  if (Length(lHalves) >= 1) and (lHalves[0] <> '') then
-  begin
-    lLeft := lHalves[0].Split([':']);
-  end;
-  if (Length(lHalves) = 2) and (lHalves[1] <> '') then
-  begin
-    lRight := lHalves[1].Split([':']);
-  end;
-  SetLength(lGroups, cIPv6Groups);
-  for i := 0 to cIPv6Groups - 1 do
-  begin
-    lGroups[i] := '0';
-  end;
-  for i := 0 to Min(High(lLeft), cIPv6Groups - 1) do
-  begin
-    lGroups[i] := lLeft[i];
-  end;
-  for i := 0 to High(lRight) do
-  begin
-    if cIPv6Groups - Length(lRight) + i >= 0 then
-    begin
-      lGroups[cIPv6Groups - Length(lRight) + i] := lRight[i];
-    end;
-  end;
+  Result := LowerCase(AAddress.Trim);
+  lHost := TUrl.StripBrackets(Result);
+  if TUrl.TryParseIPv4(lHost, lOctets) or not TUrl.TryParseIPv6(lHost, lWords) then
+    exit;
+  // An IPv4 client seen through an IPv6 socket gets the same key as over IPv4.
+  if TUrl.TryMappedIPv4(lWords, lOctets) then
+    exit(Format('%d.%d.%d.%d', [lOctets[0], lOctets[1], lOctets[2], lOctets[3]]));
+  // An IPv6 host usually owns a whole /64: keying per address would give a guesser 2^64 fresh keys.
   Result := '';
   for i := 0 to cIPv6PrefixGroups - 1 do
   begin
-    // Leading zeros dropped so 2001:0db8 and 2001:db8 give the same key.
     if i > 0 then
     begin
       Result := Result + ':';
     end;
-    Result := Result + LowerCase(IntToHex(StrToIntDef('$' + lGroups[i], 0), 1));
+    Result := Result + LowerCase(IntToHex(lWords[i], 1));
   end;
   Result := Result + scIPv6PrefixSuffix;
 end;

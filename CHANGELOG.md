@@ -21,4 +21,7 @@ consuming project when it moves its submodule past it.
 - Rule for what belongs in mvrCommon, in CLAUDE.md, conventions, the consumer section and the prompt (#25).
 - tools/ClaudeSessions.ps1: opens one Claude Code session per project in Windows Terminal (#26).
 - TAtomicFile.WriteBytes deletes its temp file when the write or the replace fails (#27).
+- TUrl parses IPv4/IPv6 fully (`TryParseIPv6`, `TryMappedIPv4`, `IsIpLiteral`, `StripBrackets`): `IsPrivateAddress`
+  now also knows fe80::/10, 0.0.0.0/8, `::`, expanded and hex IPv4-mapped forms, and refuses malformed IPv6;
+  `ClientAddressKey` keys an IPv4-mapped address as its IPv4 (#28).
 - DUnitX tests (76) and `build.cmd` (Win64, Win32, Linux64 compile check).
