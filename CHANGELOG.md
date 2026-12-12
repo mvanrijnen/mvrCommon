@@ -26,4 +26,6 @@ consuming project when it moves its submodule past it.
   `ClientAddressKey` keys an IPv4-mapped address as its IPv4 (#28).
 - mvr.Core.Lang: `TranslateComponent`/`TranslateComponentWith` translate the stored designer texts of a form (#29).
 - mvr.UI.Theme: `IsActiveStyleDark` and `IsDarkColor` (#30).
+- `TUpdateCheck.ParseRelease` reads only JSON string values (a number, array or object is no version and no
+  longer raises); `TGitHubRepo.ReleaseTagUrl` (#31).
 - DUnitX tests (102) and `build.cmd` (Win64, Win32, Linux64 compile check).

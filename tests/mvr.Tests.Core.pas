@@ -215,6 +215,13 @@ begin
   Assert.IsFalse(TUpdateCheck.ParseRelease('not json', TGitHubRepo.Create(scOwner, scName), lRelease));
   Assert.IsFalse(TUpdateCheck.ParseRelease('{"tag_name":"vX"}', TGitHubRepo.Create(scOwner, scName), lRelease));
   Assert.IsFalse(TUpdateCheck.ParseRelease('[]', TGitHubRepo.Create(scOwner, scName), lRelease));
+  Assert.IsFalse(TUpdateCheck.ParseRelease('{"version": 142}', TGitHubRepo.Create(scOwner, scName), lRelease),
+    'a number is no version');
+  Assert.IsFalse(TUpdateCheck.ParseRelease('{"version": {"a": 1}}', TGitHubRepo.Create(scOwner, scName), lRelease),
+    'an object is no version');
+  Assert.IsFalse(TUpdateCheck.ParseRelease('{"tag_name": ["v1.0"]}', TGitHubRepo.Create(scOwner, scName), lRelease),
+    'an array is no version');
+  Assert.IsFalse(TUpdateCheck.ParseRelease('{"version": "latest"}', TGitHubRepo.Create(scOwner, scName), lRelease));
 end;
 
 procedure TUpdateCheckTests.BuildVersionJsonRoundTrips;
@@ -226,6 +233,7 @@ begin
   Assert.IsTrue(TUpdateCheck.ParseRelease(TUpdateCheck.BuildVersionJson(lRepo, '2026.1.2.3'), lRepo, lRelease));
   Assert.AreEqual('2026.1.2.3', lRelease.Version);
   Assert.AreEqual(lRepo.ReleasesUrl + '/tag/v2026.1.2.3', lRelease.PageUrl);
+  Assert.AreEqual(lRepo.ReleaseTagUrl('2026.1.2.3'), lRelease.PageUrl);
 end;
 
 procedure TUpdateCheckTests.AllowedDownloadUrls;

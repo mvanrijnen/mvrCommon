@@ -34,6 +34,9 @@ type
     function VersionAssetPath: string;
     /// <summary>Path (on api.github.com) of the latest release.</summary>
     function ApiLatestPath: string;
+    /// <summary>Release page of a version: https://github.com/&lt;owner&gt;/&lt;repo&gt;/releases/tag/v&lt;version&gt;.
+    /// Only for a version that passed TAppVersion.IsVersion (it becomes part of the URL).</summary>
+    function ReleaseTagUrl(const AVersion: string): string;
   end;
 
   /// <summary>The latest release according to GitHub.</summary>
@@ -53,7 +56,8 @@ type
       scVersionAsset = 'version.json';
       /// <summary>Default interval between automatic checks.</summary>
       cDefaultIntervalHours = 24;
-    /// <summary>Reads an answer (API shape or short manifest). False when there is no valid version in it.</summary>
+    /// <summary>Reads an answer (API shape or short manifest). False when there is no valid version in it. Only JSON
+    /// string values count; any other JSON (a number, an array, another shape) gives False, never an exception.</summary>
     class function ParseRelease(const AJson: string; const ARepo: TGitHubRepo; out ARelease: TReleaseInfo): Boolean; static;
     /// <summary>May a release asset download end at AUrl after redirects (https; github.com or *.githubusercontent.com)?</summary>
     class function IsAllowedDownloadUrl(const AUrl: string): Boolean; static;
@@ -105,6 +109,24 @@ begin
   Result := Format(scApiPathFormat, [Owner, Name]);
 end;
 
+function TGitHubRepo.ReleaseTagUrl(const AVersion: string): string;
+begin
+  Result := ReleasesUrl + scTagPath + scTagPrefix + AVersion;
+end;
+
+// The value of AName when it is a JSON string, else ''.
+function StringField(const AObject: TJSONObject; const AName: string): string;
+var
+  lValue: TJSONValue;
+begin
+  Result := '';
+  lValue := AObject.GetValue(AName);
+  if lValue is TJSONString then
+  begin
+    Result := TJSONString(lValue).Value;
+  end;
+end;
+
 class function TUpdateCheck.ParseRelease(const AJson: string; const ARepo: TGitHubRepo; out ARelease: TReleaseInfo): Boolean;
 var
   lRoot: TJSONValue;
@@ -119,11 +141,11 @@ begin
     lRoot := TJSONObject.ParseJSONValue(AJson);
     if not (lRoot is TJSONObject) then
       exit;
-    lTag := TJSONObject(lRoot).GetValue<string>(scJsonTagName, '');
-    lUrl := TJSONObject(lRoot).GetValue<string>(scJsonHtmlUrl, '');
+    lTag := StringField(TJSONObject(lRoot), scJsonTagName);
+    lUrl := StringField(TJSONObject(lRoot), scJsonHtmlUrl);
     if lTag = '' then
     begin
-      lTag := TJSONObject(lRoot).GetValue<string>(scJsonVersion, '');
+      lTag := StringField(TJSONObject(lRoot), scJsonVersion);
     end;
   finally
     FreeAndNil(lRoot);
@@ -133,7 +155,7 @@ begin
     exit;
   ARelease.Version := lVersion;
   // Only ever a release page of this repository (no other site, no characters that change the URL).
-  if lUrl = ARepo.ReleasesUrl + scTagPath + scTagPrefix + lVersion then
+  if lUrl = ARepo.ReleaseTagUrl(lVersion) then
   begin
     ARelease.PageUrl := lUrl;
   end
@@ -171,7 +193,7 @@ begin
   try
     lRoot := TJSONObject.Create;
     lRoot.AddPair(scJsonTagName, scTagPrefix + AVersion);
-    lRoot.AddPair(scJsonHtmlUrl, ARepo.ReleasesUrl + scTagPath + scTagPrefix + AVersion);
+    lRoot.AddPair(scJsonHtmlUrl, ARepo.ReleaseTagUrl(AVersion));
     Result := lRoot.ToJSON;
   finally
     FreeAndNil(lRoot);
