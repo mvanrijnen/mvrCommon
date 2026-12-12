@@ -1,0 +1,34 @@
+# English UI texts for mvrCommon. The msgid is the Dutch source text.
+# Maintained with mvrCommon tools/i18n.py (update/check); embedded as RCDATA MVR_LANG_EN.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: mvr.Win.Http
+msgid "antwoord te groot"
+msgstr "answer too large"
+
+#: mvr.Core.Crypto
+msgid "De systeemgenerator voor willekeurige getallen faalde (%s)."
+msgstr "The system random number generator failed (%s)."
+
+#: mvr.Win.Http
+msgid "doorverwezen naar een onbekende server"
+msgstr "redirected to an unknown server"
+
+#: mvr.Win.UpdateCheck
+msgid "geen versie in het antwoord"
+msgstr "no version in the answer"
+
+#: mvr.Win.ConsoleHost
+msgid "Gestopt na een fout: %s"
+msgstr "Stopped after an error: %s"
+
+#: mvr.Win.ConsoleHost
+msgid "Gestopt."
+msgstr "Stopped."
+
+#: mvr.Win.Autostart
+msgid "Kan registersleutel HKCU\\%s niet openen."
+msgstr "Cannot open registry key HKCU\\%s."
