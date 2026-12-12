@@ -33,7 +33,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $configFile = Join-Path $ProjectDir 'version.config.json'
 if (-not (Test-Path $configFile)) { throw "Missing $configFile (see the header of this script)." }
-$config = Get-Content $configFile -Raw | ConvertFrom-Json
+$config = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $config.name) { throw "version.config.json: 'name' is required." }
 
 $scheme = if ($config.scheme) { $config.scheme } else { 'date' }

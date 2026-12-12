@@ -14,4 +14,5 @@ consuming project when it moves its submodule past it.
 - Tools: NextVersion.ps1 + Version.targets (version.config.json), DcuOutput.props, i18n.py, Release.psm1,
   promote-stable.ps1, setup-consumer.ps1.
 - Templates: download stats workflow, `mvrcommon` Claude Code skill, CLAUDE.md section for consumers.
+- setup-consumer.ps1: -SubPath for projects with their Delphi code in a subfolder; reads files as UTF-8 (#21).
 - DUnitX tests (75) and `build.cmd` (Win64, Win32, Linux64 compile check).
