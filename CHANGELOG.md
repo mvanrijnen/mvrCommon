@@ -42,4 +42,7 @@ consuming project when it moves its submodule past it.
   local time, which was an hour off in the repeated autumn DST hour (#37).
 - `ToIso8601Utc` formats with `TFormatSettings.Invariant`: a locale with '.' as time separator gave no valid
   ISO 8601 (#38).
-- DUnitX tests (110) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `UnixMsToUtc` builds the time from whole seconds and milliseconds (`IncMilliSecond(UnixToDateTime(...))`): the
+  nearest TDateTime to the exact millisecond; the floating-point sum rounded twice and could miss it. `UtcToUnixMs` uses
+  `DateTimeToMilliseconds` (#39).
+- DUnitX tests (111) and `build.cmd` (Win64, Win32, Linux64 compile check).

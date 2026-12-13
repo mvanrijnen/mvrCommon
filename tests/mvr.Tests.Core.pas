@@ -1,4 +1,4 @@
-unit mvr.Tests.Core;
+﻿unit mvr.Tests.Core;
 
 { Tests of the pure core units: Version, UpdateCheck, Time, Lang (catalogue parsing, designer texts), Backoff. }
 
@@ -64,6 +64,8 @@ type
     procedure NowUtcMatchesTheUtcClock;
     [Test]
     procedure IsoIgnoresTheLocaleTimeSeparator;
+    [Test]
+    procedure UnixMsRoundTripIsExact;
   end;
 
   [TestFixture]
@@ -323,6 +325,63 @@ begin
   finally
     FormatSettings := lSaved;
   end;
+end;
+
+/// <summary>The nearest TDateTime to Unix milliseconds: the whole count since 1899-12-30 divided once (on or after
+/// that date), as the RTL's TimeStampToDateTime does.</summary>
+function ExpectedUtcOf(const AUnixMs: Int64): TDateTime;
+var
+  lTotalMs: Int64;
+begin
+  lTotalMs := Int64(Trunc(UnixDateDelta)) * MSecsPerDay + AUnixMs;
+  Result := lTotalMs / MSecsPerDay;
+end;
+
+procedure TTimeTests.UnixMsRoundTripIsExact;
+const
+  // 1900-01-01 .. 2100-01-01 UTC in Unix milliseconds.
+  cFirst = Int64(-2208988800000);
+  cLast = Int64(4102444800000);
+  cLcgMultiplier = UInt64(6364136223846793005);
+  cLcgIncrement = UInt64(1442695040888963407);
+var
+  lSeed: UInt64;
+  lIndex: Integer;
+  lMs: Int64;
+  lFailures: Integer;
+  lFirstFailure: string;
+  lInexact: Integer;
+begin
+  lFailures := 0;
+  lFirstFailure := '';
+  lInexact := 0;
+  lSeed := 20261213;
+  for lIndex := 0 to 199999 do
+  begin
+    // Fixed linear congruential sequence, so a failure is reproducible.
+    lSeed := lSeed * cLcgMultiplier + cLcgIncrement;
+    lMs := cFirst + Int64((lSeed shr 11) mod UInt64(cLast - cFirst));
+    if UtcToUnixMs(UnixMsToUtc(lMs)) <> lMs then
+    begin
+      Inc(lFailures);
+      if lFirstFailure = '' then
+      begin
+        lFirstFailure := Format('%d gives %d', [lMs, UtcToUnixMs(UnixMsToUtc(lMs))]);
+      end;
+    end;
+    // Bit-exact: the nearest TDateTime, as the RTL's own conversions produce it.
+    if UnixMsToUtc(lMs) <> ExpectedUtcOf(lMs) then
+    begin
+      Inc(lInexact);
+    end;
+  end;
+  for lMs in [Int64(-1), Int64(-999), Int64(-1000), Int64(-1001), Int64(1), Int64(999), Int64(1000), Int64(1797033600999)] do
+  begin
+    Assert.AreEqual(lMs, UtcToUnixMs(UnixMsToUtc(lMs)));
+  end;
+  Assert.AreEqual(0, lFailures, Format('%d values did not round-trip, first: %s', [lFailures, lFirstFailure]));
+  Assert.AreEqual(0, lInexact, Format('%d values are not the nearest TDateTime', [lInexact]));
+  Assert.AreEqual(Int64(0), MilliSecondsBetween(EncodeDateTime(1969, 12, 31, 23, 59, 59, 999), UnixMsToUtc(-1)));
 end;
 
 { TLangTests }

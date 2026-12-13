@@ -44,7 +44,6 @@ uses
 
 const
   scIsoFormat = 'yyyy-mm-dd"T"hh:nn:ss.zzz"Z"';
-  cMsPerDay = Int64(24) * 60 * 60 * 1000;
 
 function NowUtc: TDateTime;
 {$IFDEF MSWINDOWS}
@@ -88,16 +87,14 @@ end;
 
 function UnixMsToUtc(const AUnixMs: Int64): TDateTime;
 begin
-  Result := UnixDateDelta + AUnixMs / cMsPerDay;
+  // Through the RTL's integer time stamps: the nearest TDateTime to the exact millisecond. The floating-point sum
+  // UnixDateDelta + ms / msPerDay rounds twice and could land on a neighbouring value.
+  Result := IncMilliSecond(UnixToDateTime(AUnixMs div 1000, True), AUnixMs mod 1000);
 end;
 
 function UtcToUnixMs(const AUtc: TDateTime): Int64;
 begin
-  Result := MilliSecondsBetween(AUtc, UnixDateDelta);
-  if AUtc < UnixDateDelta then
-  begin
-    Result := -Result;
-  end;
+  Result := DateTimeToMilliseconds(AUtc) - DateTimeToMilliseconds(UnixDateDelta);
 end;
 
 function UtcToLocal(const AUtc: TDateTime): TDateTime;
