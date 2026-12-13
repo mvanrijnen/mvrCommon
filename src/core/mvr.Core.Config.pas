@@ -1,6 +1,6 @@
 unit mvr.Core.Config;
 
-{ General config reader: the public and published properties of a class are mapped onto the keys of a YAML file
+(* General config reader: the public and published properties of a class are mapped onto the keys of a YAML file
   through RTTI, and back for writing. Cross-platform; the YAML parser and writer are VSoft.YAML
   (https://github.com/VSoftTechnologies/VSoft.YAML, Apache-2.0, vendored in 3thParty\VSoft.YAML).
 
@@ -31,8 +31,16 @@ unit mvr.Core.Config;
   JSON is valid YAML, so a .json file loads the same way (strict JSON for a .json extension); ConvertJsonFile writes
   an existing JSON config out as YAML once, for the move from JSON to YAML.
 
+  Secrets: a config file holds no secrets. A string value "${name}" (whole or within a text) is replaced by the
+  secret "name" when a file is read with LoadDocument or LoadFromFile. The secrets come from "secrets.txt" next to
+  the config file, or from the file named by the top-level key "secrets:" (relative to the config's folder); that
+  key is removed before mapping. The secrets file has "name: value" lines; empty lines and lines starting with "#"
+  are skipped, a name may occur once. "$${" stands for a literal "${". A secret that is not there, a named secrets
+  file that does not exist, or a placeholder without any secrets file raises EConfigError with the path. ParseFile,
+  ParseText and ConvertJsonFile never resolve secrets, so a conversion cannot write them into the YAML; SaveToFile
+  writes the values an object holds, so do not save an object that was loaded with secrets.
   The converter registry is global (RegisterType at start-up, e.g. in an initialization section) and thread-safe;
-  loading and saving keep no other state. }
+  loading and saving keep no other state. *)
 
 interface
 
@@ -41,6 +49,7 @@ uses
   System.Rtti,
   System.TypInfo,
   System.JSON,
+  System.Generics.Collections,
   VSoft.YAML;
 
 type
@@ -97,8 +106,13 @@ type
     class function ParserOptions: IYAMLParserOptions; static;
     /// <summary>Parses AText; a syntax error raises EConfigError with ASource as its path.</summary>
     class function ParseText(const AText: string; const ASource: string = ''): IYAMLDocument; static;
-    /// <summary>Parses a UTF-8 file (strict JSON for a .json extension).</summary>
+    /// <summary>Parses a UTF-8 file (strict JSON for a .json extension). Secrets stay as placeholders.</summary>
     class function ParseFile(const AFileName: string): IYAMLDocument; static;
+    /// <summary>Parses a config file and replaces the "${name}" placeholders by the secrets from its secrets file
+    /// (see the unit header); the top-level key "secrets" is removed.</summary>
+    class function LoadDocument(const AFileName: string): IYAMLDocument; static;
+    /// <summary>Reads a secrets file ("name: value" lines) into ASecrets.</summary>
+    class procedure ReadSecretsFile(const AFileName: string; const ASecrets: TDictionary<string, string>); static;
     /// <summary>Loads the mapping ANode into ATarget; APath prefixes the paths in errors.</summary>
     class procedure Load(const ANode: IYAMLValue; const ATarget: TObject; const APath: string = ''); static;
     /// <summary>Loads YAML (or JSON) text into ATarget.</summary>
@@ -120,7 +134,6 @@ type
 implementation
 
 uses
-  System.Generics.Collections,
   System.SyncObjs,
   System.IOUtils,
   mvr.Core.Files,
@@ -145,6 +158,13 @@ resourcestring
   rsKindBoolean = 'true of false';
   rsKindNumber = 'een getal';
   rsKindDateTime = 'een datum en tijd (ISO 8601)';
+  rsSecretUnknown = 'geheim "%s" staat niet in %s';
+  rsSecretsMissing = 'geheimenbestand %s bestaat niet';
+  rsSecretsNone = 'geheim "%s" gevraagd, maar er is geen geheimenbestand (%s)';
+  rsSecretsLine = 'regel %d: verwacht "naam: waarde"';
+  rsSecretsDouble = 'regel %d: geheim "%s" staat er al';
+  rsSecretUnclosed = '"${" zonder "}"';
+  rsSecretsKey = 'verwacht de naam van het geheimenbestand';
 
 const
   scRootPath = '/';
@@ -156,6 +176,13 @@ const
   scConstructorName = 'Create';
   scCommentSeparator = '|';
   scNameSeparator = ', ';
+  scSecretsKey = 'secrets';
+  scSecretsFileName = 'secrets.txt';
+  scSecretOpen = '${';
+  scSecretEscape = '$${';
+  scSecretClose = '}';
+  scSecretSeparator = ':';
+  scSecretComment = '#';
 
 type
   TConfigConverter = record
@@ -956,6 +983,144 @@ begin
   FPath := APath;
 end;
 
+type
+  /// <summary>The secrets of one config file, read on first use.</summary>
+  TSecretSource = class
+  strict private
+    FFileName: string;
+    FRequired: Boolean;
+    FSecrets: TDictionary<string, string>;
+    FLoaded: Boolean;
+  public
+    constructor Create(const AFileName: string; const ARequired: Boolean);
+    destructor Destroy; override;
+    function Lookup(const AName, APath: string): string;
+  end;
+
+constructor TSecretSource.Create(const AFileName: string; const ARequired: Boolean);
+begin
+  inherited Create;
+  FFileName := AFileName;
+  FRequired := ARequired;
+  FSecrets := TDictionary<string, string>.Create;
+  if FRequired then
+  begin
+    // A named secrets file must exist, also when nothing refers to it yet.
+    if not FileExists(FFileName) then
+    begin
+      raise EConfigError.Create(scSecretsKey, Format(_(rsSecretsMissing), [FFileName]));
+    end;
+  end;
+end;
+
+destructor TSecretSource.Destroy;
+begin
+  FSecrets.Free;
+  inherited;
+end;
+
+function TSecretSource.Lookup(const AName, APath: string): string;
+begin
+  if not FLoaded then
+  begin
+    if FileExists(FFileName) then
+    begin
+      TConfig.ReadSecretsFile(FFileName, FSecrets);
+    end
+    else
+    begin
+      raise EConfigError.Create(ShownPath(APath), Format(_(rsSecretsNone), [AName, FFileName]));
+    end;
+    FLoaded := True;
+  end;
+  if not FSecrets.TryGetValue(AName, Result) then
+  begin
+    raise EConfigError.Create(ShownPath(APath), Format(_(rsSecretUnknown), [AName, FFileName]));
+  end;
+end;
+
+function ResolveText(const AText, APath: string; const ASource: TSecretSource): string;
+var
+  lPos: Integer;
+  lClose: Integer;
+begin
+  Result := '';
+  lPos := 1;
+  while lPos <= Length(AText) do
+  begin
+    if Copy(AText, lPos, Length(scSecretEscape)) = scSecretEscape then
+    begin
+      Result := Result + scSecretOpen;
+      Inc(lPos, Length(scSecretEscape));
+    end
+    else if Copy(AText, lPos, Length(scSecretOpen)) = scSecretOpen then
+    begin
+      lClose := Pos(scSecretClose, AText, lPos + Length(scSecretOpen));
+      if lClose = 0 then
+      begin
+        raise EConfigError.Create(ShownPath(APath), _(rsSecretUnclosed));
+      end;
+      Result := Result + ASource.Lookup(Trim(Copy(AText, lPos + Length(scSecretOpen),
+        lClose - lPos - Length(scSecretOpen))), APath);
+      lPos := lClose + 1;
+    end
+    else
+    begin
+      Result := Result + AText[lPos];
+      Inc(lPos);
+    end;
+  end;
+end;
+
+function NeedsResolving(const ANode: IYAMLValue): Boolean;
+begin
+  Result := ANode.IsScalar and ANode.IsString and (Pos('$', ANode.AsString) > 0);
+end;
+
+procedure ResolveNode(const ANode: IYAMLValue; const APath: string; const ASource: TSecretSource);
+var
+  lMapping: IYAMLMapping;
+  lSequence: IYAMLSequence;
+  lKey: string;
+  lValue: IYAMLValue;
+  i: Integer;
+begin
+  if ANode.IsMapping then
+  begin
+    lMapping := ANode.AsMapping;
+    for i := 0 to lMapping.Count - 1 do
+    begin
+      lKey := lMapping.Keys[i];
+      lValue := lMapping.Items[lKey];
+      if NeedsResolving(lValue) then
+      begin
+        lMapping.AddOrSetValue(lKey, ResolveText(lValue.AsString, ChildPath(APath, lKey), ASource));
+      end
+      else
+      begin
+        ResolveNode(lValue, ChildPath(APath, lKey), ASource);
+      end;
+    end;
+  end
+  else if ANode.IsSequence then
+  begin
+    lSequence := ANode.AsSequence;
+    for i := 0 to lSequence.Count - 1 do
+    begin
+      lValue := lSequence.Items[i];
+      if NeedsResolving(lValue) then
+      begin
+        lSequence.Delete(i);
+        lSequence.InsertValue(i, ResolveText(lValue.AsString, ItemPath(APath, i), ASource));
+      end
+      else
+      begin
+        ResolveNode(lValue, ItemPath(APath, i), ASource);
+      end;
+    end;
+  end;
+end;
+
 { TConfig }
 
 class procedure TConfig.RegisterType(const ATypeInfo: PTypeInfo; const AFromText: TConfigFromText;
@@ -1024,7 +1189,73 @@ end;
 
 class procedure TConfig.LoadFromFile(const AFileName: string; const ATarget: TObject);
 begin
-  LoadObject(ParseFile(AFileName).Root, ATarget, '');
+  LoadObject(LoadDocument(AFileName).Root, ATarget, '');
+end;
+
+class function TConfig.LoadDocument(const AFileName: string): IYAMLDocument;
+var
+  lRoot: IYAMLValue;
+  lValue: IYAMLValue;
+  lSecretsFile: string;
+  lRequired: Boolean;
+  lSource: TSecretSource;
+begin
+  Result := ParseFile(AFileName);
+  lRoot := Result.Root;
+  if (lRoot = nil) or not (lRoot.IsMapping or lRoot.IsSequence) then
+  begin
+    Exit;
+  end;
+  lSecretsFile := TPath.Combine(TPath.GetDirectoryName(TPath.GetFullPath(AFileName)), scSecretsFileName);
+  lRequired := False;
+  if lRoot.IsMapping and lRoot.AsMapping.ContainsKey(scSecretsKey) then
+  begin
+    lValue := lRoot.AsMapping.Items[scSecretsKey];
+    if not (lValue.IsScalar and lValue.IsString) or (Trim(lValue.AsString) = '') then
+    begin
+      raise EConfigError.Create(scSecretsKey, _(rsSecretsKey));
+    end;
+    lSecretsFile := TPath.Combine(TPath.GetDirectoryName(TPath.GetFullPath(AFileName)),
+      Trim(lValue.AsString));
+    lRequired := True;
+    lRoot.AsMapping.Remove(scSecretsKey);
+  end;
+  lSource := TSecretSource.Create(lSecretsFile, lRequired);
+  try
+    ResolveNode(lRoot, '', lSource);
+  finally
+    lSource.Free;
+  end;
+end;
+
+class procedure TConfig.ReadSecretsFile(const AFileName: string; const ASecrets: TDictionary<string, string>);
+var
+  lLines: TArray<string>;
+  lLine: string;
+  lName: string;
+  lSeparator: Integer;
+  i: Integer;
+begin
+  lLines := TAtomicFile.ReadText(AFileName).Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
+  for i := 0 to High(lLines) do
+  begin
+    lLine := Trim(lLines[i]);
+    if (lLine = '') or lLine.StartsWith(scSecretComment) then
+    begin
+      Continue;
+    end;
+    lSeparator := Pos(scSecretSeparator, lLine);
+    lName := Trim(Copy(lLine, 1, lSeparator - 1));
+    if (lSeparator = 0) or (lName = '') then
+    begin
+      raise EConfigError.Create(AFileName, Format(_(rsSecretsLine), [i + 1]));
+    end;
+    if ASecrets.ContainsKey(lName) then
+    begin
+      raise EConfigError.Create(AFileName, Format(_(rsSecretsDouble), [i + 1, lName]));
+    end;
+    ASecrets.Add(lName, Trim(Copy(lLine, lSeparator + 1, MaxInt)));
+  end;
 end;
 
 class function TConfig.ToDocument(const ASource: TObject): IYAMLDocument;

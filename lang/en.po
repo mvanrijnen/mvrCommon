@@ -5,6 +5,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
+#: mvr.Core.Config
+msgid "\"${\" zonder \"}\""
+msgstr "\"${\" without \"}\""
+
 #: mvr.Win.Http
 msgid "antwoord te groot"
 msgstr "answer too large"
@@ -36,6 +40,18 @@ msgstr "no object to load into"
 #: mvr.Win.UpdateCheck
 msgid "geen versie in het antwoord"
 msgstr "no version in the answer"
+
+#: mvr.Core.Config
+msgid "geheim \"%s\" gevraagd, maar er is geen geheimenbestand (%s)"
+msgstr "secret \"%s\" asked for, but there is no secrets file (%s)"
+
+#: mvr.Core.Config
+msgid "geheim \"%s\" staat niet in %s"
+msgstr "secret \"%s\" is not in %s"
+
+#: mvr.Core.Config
+msgid "geheimenbestand %s bestaat niet"
+msgstr "secrets file %s does not exist"
 
 #: mvr.Win.ConsoleHost
 msgid "Gestopt na een fout: %s"
@@ -74,6 +90,14 @@ msgid "ongeldige waarde \"%s\" (verwacht: %s)"
 msgstr "invalid value \"%s\" (expected: %s)"
 
 #: mvr.Core.Config
+msgid "regel %d: geheim \"%s\" staat er al"
+msgstr "line %d: secret \"%s\" is already there"
+
+#: mvr.Core.Config
+msgid "regel %d: verwacht \"naam: waarde\""
+msgstr "line %d: expected \"name: value\""
+
+#: mvr.Core.Config
 msgid "true of false"
 msgstr "true or false"
 
@@ -84,6 +108,10 @@ msgstr "type %s of %s.%s is not supported"
 #: mvr.Core.Config
 msgid "verplichte sleutel ontbreekt"
 msgstr "required key is missing"
+
+#: mvr.Core.Config
+msgid "verwacht de naam van het geheimenbestand"
+msgstr "expected the name of the secrets file"
 
 #: mvr.Core.Config
 msgid "verwacht een enkele waarde"

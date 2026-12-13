@@ -123,6 +123,12 @@ type
     procedure ConvertsAJsonFile;
     [Test]
     procedure FreeSubtreeAsJsonKeepsNumberText;
+    [Test]
+    procedure SecretsComeFromSecretsTxt;
+    [Test]
+    procedure SecretsFileCanBeNamed;
+    [Test]
+    procedure SecretErrorsNameTheirPlace;
   end;
 
 implementation
@@ -397,6 +403,111 @@ begin
     Assert.AreEqual('2.000', lRoot.Amount.Text);
   finally
     lRoot.Free;
+    TDirectory.Delete(lDir, True);
+  end;
+end;
+
+function NewTempDir: string;
+begin
+  Result := TPath.Combine(TPath.GetTempPath, 'mvrConfigTest-' + IntToStr(Random(MaxInt)));
+  ForceDirectories(Result);
+end;
+
+procedure TConfigTests.SecretsComeFromSecretsTxt;
+var
+  lDir: string;
+  lRoot: TConfigRoot;
+begin
+  lDir := NewTempDir;
+  lRoot := TConfigRoot.Create;
+  try
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'secrets.txt'), '# tokens' + sLineBreak + sLineBreak +
+      'api-key: abc:def' + sLineBreak + 'host :  db.local ' + sLineBreak);
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'app.yaml'), 'name: ${api-key}' + sLineBreak +
+      'sub:' + sLineBreak + '  host: tcp://${host}:5432 $${literal}' + sLineBreak +
+      'tags: [x, "${ host }"]' + sLineBreak + 'options:' + sLineBreak + '  key: ${api-key}');
+    TConfig.LoadFromFile(TPath.Combine(lDir, 'app.yaml'), lRoot);
+    // The whole value, within a text (a value may hold a colon), in a list, and in a free subtree.
+    Assert.AreEqual('abc:def', lRoot.Name);
+    Assert.AreEqual('tcp://db.local:5432 ${literal}', lRoot.Sub.Host);
+    Assert.AreEqual('db.local', lRoot.Tags[1]);
+    Assert.AreEqual('abc:def', lRoot.Options.AsMapping.Items['key'].AsString);
+    // Parsing alone keeps the placeholders, so a conversion never writes secrets out.
+    Assert.AreEqual('${api-key}',
+      TConfig.ParseFile(TPath.Combine(lDir, 'app.yaml')).Root.AsMapping.Items['name'].AsString);
+  finally
+    lRoot.Free;
+    TDirectory.Delete(lDir, True);
+  end;
+end;
+
+procedure TConfigTests.SecretsFileCanBeNamed;
+var
+  lDir: string;
+  lRoot: TConfigRoot;
+begin
+  lDir := NewTempDir;
+  lRoot := TConfigRoot.Create;
+  try
+    ForceDirectories(TPath.Combine(lDir, 'private'));
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'secrets.txt'), 'token: wrong');
+    TAtomicFile.WriteText(TPath.Combine(TPath.Combine(lDir, 'private'), 'keys.txt'), 'token: right');
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'app.yaml'), 'secrets: private/keys.txt' + sLineBreak +
+      'name: ${token}');
+    // The key "secrets" is not an unknown key: it is taken out before mapping.
+    TConfig.LoadFromFile(TPath.Combine(lDir, 'app.yaml'), lRoot);
+    Assert.AreEqual('right', lRoot.Name);
+  finally
+    lRoot.Free;
+    TDirectory.Delete(lDir, True);
+  end;
+end;
+
+procedure TConfigTests.SecretErrorsNameTheirPlace;
+var
+  lDir: string;
+
+  procedure Expect(const AYaml, ASecrets, APathPart: string);
+  var
+    lRoot: TConfigRoot;
+  begin
+    if ASecrets <> '' then
+    begin
+      TAtomicFile.WriteText(TPath.Combine(lDir, 'secrets.txt'), ASecrets);
+    end
+    else if FileExists(TPath.Combine(lDir, 'secrets.txt')) then
+    begin
+      TFile.Delete(TPath.Combine(lDir, 'secrets.txt'));
+    end;
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'app.yaml'), AYaml);
+    lRoot := TConfigRoot.Create;
+    try
+      try
+        TConfig.LoadFromFile(TPath.Combine(lDir, 'app.yaml'), lRoot);
+        Assert.Fail('no error for ' + AYaml);
+      except
+        on E: EConfigError do
+        begin
+          Assert.Contains(E.Path, APathPart, AYaml);
+        end;
+      end;
+    finally
+      lRoot.Free;
+    end;
+  end;
+
+begin
+  lDir := NewTempDir;
+  try
+    Expect('sub:' + sLineBreak + '  host: ${nope}', 'token: x', 'sub.host');
+    Expect('tags: [a, "${nope}"]', 'token: x', 'tags[1]');
+    Expect('name: ${token}', '', 'name');
+    Expect('name: ${token', 'token: x', 'name');
+    Expect('secrets: missing.txt' + sLineBreak + 'name: x', '', 'secrets');
+    Expect('secrets: [a]' + sLineBreak + 'name: x', '', 'secrets');
+    Expect('name: ${token}', 'token x', 'secrets.txt');
+    Expect('name: ${token}', 'token: x' + sLineBreak + 'token: y', 'secrets.txt');
+  finally
     TDirectory.Delete(lDir, True);
   end;
 end;
