@@ -8,6 +8,9 @@
   theme, worker thread, console host, URL checks, login throttle), look in `3thParty\mvrCommon\docs\units.md`
   and use the shared unit. Unit search path: `3thParty\mvrCommon\src\core` (cross-platform), `...\src\win`
   (Windows), `...\src\ui` (VCL).
+- Configs in YAML: `mvr.Core.Config` (properties mapped onto a YAML file). It needs the search path
+  `3thParty\mvrCommon\3thParty\VSoft.YAML\Source`, and the project credits VSoft.YAML
+  (https://github.com/VSoftTechnologies/VSoft.YAML, Apache-2.0) in its `3thParty\DEPENDENCIES.md` and README.
 - Changes to shared code are made in mvrCommon itself (its `CLAUDE.md` has the rules), never in a local copy.
   The `/mvrcommon` skill (`.claude\skills\mvrcommon`) has the steps for status, update and changes.
 - **When to add something to mvrCommon:** when a second project needs it, or the same code already exists in two

@@ -21,13 +21,14 @@ It is a library, not an application: there are no releases. The projects include
 
 | Folder | Contents |
 |---|---|
-| `src/core` | `mvr.Core.*`: RTL only, cross-platform (Win32, Win64, Linux64): logging, log ring, atomic files and app folders, UTC time, versions, update check (parsing), crypto, backoff, login throttle, URL checks, worker thread, callback guard, UI language |
+| `src/core` | `mvr.Core.*`: RTL only, cross-platform (Win32, Win64, Linux64): logging, log ring, atomic files and app folders, YAML config reader, UTC time, versions, update check (parsing), crypto, backoff, login throttle, URL checks, worker thread, callback guard, UI language |
 | `src/win` | `mvr.Win.*`: Windows only: DLL planting protection, hash-pinned DLLs, WinHTTP GET, update check (download), autostart, single instance, shell helpers, console host, event log |
 | `src/ui` | `mvr.UI.*`: VCL: light/dark/system theme |
 | `styles` | The VCL styles for `mvr.UI.Theme` |
 | `lang` | English catalogue of the units' Dutch UI texts |
 | `tools` | Version numbering, DCU output, i18n, release helpers, promotion to `stable`, consumer setup, new project from the template, a launcher for one Claude Code session per project |
 | `templates` | A project template for a new VCL app (`vcl-app`), GitHub workflow (download stats), Claude Code skill and CLAUDE.md section for consuming projects |
+| `3thParty` | Third-party code vendored once for all projects: [VSoft.YAML](https://github.com/VSoftTechnologies/VSoft.YAML) (Apache-2.0), the YAML parser of `mvr.Core.Config`; see [3thParty/DEPENDENCIES.md](3thParty/DEPENDENCIES.md) |
 | `tests` | DUnitX tests of every unit |
 | `docs` | [Units](docs/units.md), [using it in a project](docs/consuming.md), [conventions](docs/conventions.md), [tools](docs/tools.md) |
 
@@ -87,6 +88,8 @@ rules of my projects. Work autonomously; follow this project's own CLAUDE.md for
      src\core   always (cross-platform; the only folder for Linux64 or other non-Windows targets)
      src\win    Windows targets
      src\ui     VCL apps
+     3thParty\VSoft.YAML\Source   only when the project uses mvr.Core.Config (YAML configs); credit VSoft.YAML
+                                 (https://github.com/VSoftTechnologies/VSoft.YAML, Apache-2.0) in step 7
 7. If the project keeps a list of third-party code (3thParty\DEPENDENCIES.md or similar), add an mvrCommon entry:
    git submodule on branch stable, MIT, the search paths, "update with /mvrcommon update, never edit it here".
    If the project's docs explain how to build or clone, add "git clone --recurse-submodules" there.
@@ -133,4 +136,5 @@ RAD Studio 13 (DUnitX ships with it).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Third-party code keeps its own licence: [VSoft.YAML](https://github.com/VSoftTechnologies/VSoft.YAML)
+by VSoft Technologies is Apache-2.0 (`3thParty/VSoft.YAML/LICENSE`).

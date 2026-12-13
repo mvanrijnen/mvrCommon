@@ -36,7 +36,10 @@ releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
   `src\ui\mvr.UI.<Topic>.pas` (VCL). One topic per unit.
 - No app knowledge in a shared unit: no app names, repository names, paths or settings files. They come in as
   parameters (see `TGitHubRepo`, `TPinnedDllSpec`, `TAppPaths.*(AAppName)`).
-- No dependencies outside the RTL/VCL that ship with RAD Studio. No third-party code.
+- No dependencies outside the RTL/VCL that ship with RAD Studio, except third-party code the user explicitly
+  approved, vendored once in `3thParty\` with its licence and listed in `3thParty\DEPENDENCIES.md` (source, version,
+  commit, licence, upgrade steps). Approved so far: VSoft.YAML for `mvr.Core.Config` (2026-12-13). Every unit that
+  uses it, and every consumer that uses such a unit, credits it (link and licence) in its docs and README.
 - No global state unless the topic needs it (the language catalogue, the console host) and it is documented in
   the unit header.
 - Unit header: what it does, the origin in the projects, and the rules a caller must know.
@@ -58,6 +61,7 @@ releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
 | `styles\` | VCL styles for `mvr.UI.Theme` |
 | `tools\` | `NextVersion.ps1`, `Version.targets`, `DcuOutput.props`, `i18n.py`, `Release.psm1`, `promote-stable.ps1`, `setup-consumer.ps1`, `new-project.ps1`, `consumers.json`, `ClaudeSessions.ps1` |
 | `templates\` | `vcl-app\` (project template for a new VCL app, placeholder `MyApp`; `build.cmd` checks that it builds), `stats.yml`, the `mvrcommon` skill and the CLAUDE.md section for consumers, `version.config.json` |
+| `3thParty\` | Vendored third-party code (`DEPENDENCIES.md`): VSoft.YAML |
 | `tests\` | DUnitX console runner `mvrCommonTests.dpr` |
 | `docs\` | `units.md`, `consuming.md`, `conventions.md`, `tools.md` |
 

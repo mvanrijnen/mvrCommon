@@ -1,4 +1,4 @@
-program mvrCommonTests;
+﻿program mvrCommonTests;
 
 { DUnitX console runner for mvrCommon. Build and run with build.cmd in the repository root (exit code = number of
   failed tests). Every unit in src\ is used here, so this project also proves that all of them compile. }
@@ -16,6 +16,7 @@ uses
   mvr.Core.AuthThrottle,
   mvr.Core.Backoff,
   mvr.Core.CallbackGuard,
+  mvr.Core.Config,
   mvr.Core.Crypto,
   mvr.Core.Files,
   mvr.Core.Lang,
@@ -39,6 +40,7 @@ uses
   mvr.UI.Theme,
   {$ENDIF}
   mvr.Tests.Core in 'mvr.Tests.Core.pas',
+  mvr.Tests.Config in 'mvr.Tests.Config.pas',
   mvr.Tests.Security in 'mvr.Tests.Security.pas',
   mvr.Tests.Runtime in 'mvr.Tests.Runtime.pas';
 

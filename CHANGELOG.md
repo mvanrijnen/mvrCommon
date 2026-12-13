@@ -45,4 +45,10 @@ consuming project when it moves its submodule past it.
 - `UnixMsToUtc` builds the time from whole seconds and milliseconds (`IncMilliSecond(UnixToDateTime(...))`): the
   nearest TDateTime to the exact millisecond; the floating-point sum rounded twice and could miss it. `UtcToUnixMs` uses
   `DateTimeToMilliseconds` (#39).
-- DUnitX tests (111) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `mvr.Core.Config`: a general config reader that maps the properties of a class onto a YAML file through RTTI
+  (strict: unknown keys, missing required keys and wrong values raise `EConfigError` with the path; exact decimals
+  through `RegisterType`; nested objects, object lists, scalar arrays, a free subtree, also as JSON; writing with
+  comments; JSON input and `ConvertJsonFile`). First vendored third-party code: VSoft.YAML
+  (https://github.com/VSoftTechnologies/VSoft.YAML, Apache-2.0) in `3thParty\VSoft.YAML`; a project that uses the
+  unit adds its search path and credits it (#40).
+- DUnitX tests (122) and `build.cmd` (Win64, Win32, Linux64 compile check).

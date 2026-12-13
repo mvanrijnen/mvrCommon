@@ -61,6 +61,11 @@ Add the folders the project needs, relative to the project folder:
 | Windows service / console | `3thParty\mvrCommon\src\core;3thParty\mvrCommon\src\win` |
 | Cross-platform core (Linux64) | `3thParty\mvrCommon\src\core` |
 
+A project that uses `mvr.Core.Config` (YAML configs) also adds `3thParty\mvrCommon\3thParty\VSoft.YAML\Source` (and
+the same folder to `-I` in a dcc build cmd). It then names VSoft.YAML
+(https://github.com/VSoftTechnologies/VSoft.YAML, Apache-2.0) in its own `3thParty\DEPENDENCIES.md` and README; see
+mvrCommon's `3thParty\DEPENDENCIES.md`.
+
 In the `.dproj`: `DCC_UnitSearchPath` of the base configuration. In a `dcc` build cmd: add them to `-U`. Do not add
 the files to the `.dpr` with `in '...'`: the search path keeps the project file independent of the folder layout.
 

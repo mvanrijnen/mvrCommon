@@ -31,7 +31,9 @@ set "BDSBIN=%DELPHI_ROOT%\bin"
 REM No echo of the path inside a ( ) block: "Program Files (x86)" would end the block.
 if not exist "%BDSBIN%\dcc64.exe" goto :no_dcc
 
-set "SRC=%ROOT%\src\core;%ROOT%\src\win;%ROOT%\src\ui"
+REM Third-party code vendored in mvrCommon (see 3thParty\DEPENDENCIES.md): VSoft.YAML for mvr.Core.Config.
+set "YAML=%ROOT%\3thParty\VSoft.YAML\Source"
+set "SRC=%ROOT%\src\core;%ROOT%\src\win;%ROOT%\src\ui;%YAML%"
 set "DUNITX=%DELPHI_ROOT%\source\DunitX"
 set "NS=Winapi;System.Win;Vcl;System;Data"
 set "FAILED=0"
@@ -47,7 +49,7 @@ set "LINUX_DCU=%TEMP%\mvrCommon-dcu\Linux64"
 if not exist "%LINUX_DCU%" mkdir "%LINUX_DCU%"
 echo === Linux64 compile check of src\core ===
 for %%F in ("%ROOT%\src\core\*.pas") do (
-  "%BDSBIN%\dcclinux64.exe" -Q -B "%%~fF" -U"%ROOT%\src\core" -N"%LINUX_DCU%" -NS"System" >"%LINUX_DCU%\%%~nF.txt" 2>&1
+  "%BDSBIN%\dcclinux64.exe" -Q -B "%%~fF" -U"%ROOT%\src\core;%YAML%" -I"%YAML%" -N"%LINUX_DCU%" -NS"System" >"%LINUX_DCU%\%%~nF.txt" 2>&1
   if errorlevel 1 set "FAILED=1"
   findstr /C:" Warning: " /C:" Hint: " "%LINUX_DCU%\%%~nF.txt" >nul && set "FAILED=1"
 )
@@ -118,7 +120,7 @@ pushd "%ROOT%\tests"
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" goto :resources_failed
-"%BDSBIN%\%DCC%" -Q -B "%ROOT%\tests\mvrCommonTests.dpr" -U"%SRC%;%DUNITX%" -I"%DUNITX%" -N"%DCU_OUT%" -E"%EXE_OUT%" -NS"%NS%" -DDEBUG >"%DCU_OUT%\build.txt" 2>&1
+"%BDSBIN%\%DCC%" -Q -B "%ROOT%\tests\mvrCommonTests.dpr" -U"%SRC%;%DUNITX%" -I"%DUNITX%;%YAML%" -N"%DCU_OUT%" -E"%EXE_OUT%" -NS"%NS%" -DDEBUG >"%DCU_OUT%\build.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 REM The library must build without warnings or hints of its own (DUnitX's are not ours).
 findstr /C:"Error" /C:"Fatal" /C:"Warning" /C:"Hint" "%DCU_OUT%\build.txt" | findstr /I "mvr\." && set "RC=1"

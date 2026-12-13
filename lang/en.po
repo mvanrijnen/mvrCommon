@@ -17,6 +17,22 @@ msgstr "The system random number generator failed (%s)."
 msgid "doorverwezen naar een onbekende server"
 msgstr "redirected to an unknown server"
 
+#: mvr.Core.Config
+msgid "een datum en tijd (ISO 8601)"
+msgstr "a date and time (ISO 8601)"
+
+#: mvr.Core.Config
+msgid "een geheel getal"
+msgstr "a whole number"
+
+#: mvr.Core.Config
+msgid "een getal"
+msgstr "a number"
+
+#: mvr.Core.Config
+msgid "geen object om in te laden"
+msgstr "no object to load into"
+
 #: mvr.Win.UpdateCheck
 msgid "geen versie in het antwoord"
 msgstr "no version in the answer"
@@ -29,6 +45,58 @@ msgstr "Stopped after an error: %s"
 msgid "Gestopt."
 msgstr "Stopped."
 
+#: mvr.Core.Config
+msgid "kan niet naar JSON omzetten"
+msgstr "cannot convert to JSON"
+
 #: mvr.Win.Autostart
 msgid "Kan registersleutel HKCU\\%s niet openen."
 msgstr "Cannot open registry key HKCU\\%s."
+
+#: mvr.Core.Config
+msgid "klasse %s heeft geen constructor Create zonder parameters"
+msgstr "class %s has no constructor Create without parameters"
+
+#: mvr.Core.Config
+msgid "object van %s.%s ontbreekt; maak het aan in de constructor"
+msgstr "the object of %s.%s is missing; create it in the constructor"
+
+#: mvr.Core.Config
+msgid "onbekende sleutel"
+msgstr "unknown key"
+
+#: mvr.Core.Config
+msgid "onbekende waarde \"%s\" (mogelijk: %s)"
+msgstr "unknown value \"%s\" (possible: %s)"
+
+#: mvr.Core.Config
+msgid "ongeldige waarde \"%s\" (verwacht: %s)"
+msgstr "invalid value \"%s\" (expected: %s)"
+
+#: mvr.Core.Config
+msgid "true of false"
+msgstr "true or false"
+
+#: mvr.Core.Config
+msgid "type %s van %s.%s wordt niet ondersteund"
+msgstr "type %s of %s.%s is not supported"
+
+#: mvr.Core.Config
+msgid "verplichte sleutel ontbreekt"
+msgstr "required key is missing"
+
+#: mvr.Core.Config
+msgid "verwacht een enkele waarde"
+msgstr "expected a single value"
+
+#: mvr.Core.Config
+msgid "verwacht een lijst"
+msgstr "expected a list"
+
+#: mvr.Core.Config
+msgid "verwacht een sectie (sleutels met waarden)"
+msgstr "expected a section (keys with values)"
+
+#: mvr.Core.Config
+msgid "waarde %s valt buiten %s..%s"
+msgstr "value %s is outside %s..%s"
