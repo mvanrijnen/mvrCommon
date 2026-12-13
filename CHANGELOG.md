@@ -38,4 +38,6 @@ consuming project when it moves its submodule past it.
   stacks as module+offset, `ExceptionText` for a log line) (#35).
 - `TPinnedDllSpec.Compression` (`TPinnedDllCompression.None`/`Gzip`): a gzip-compressed DLL resource is decompressed
   while it is extracted; first tests for `TPinnedDll`, with test resources that `build.cmd` compiles (#36).
-- DUnitX tests (108) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `NowUtc` reads the UTC clock (`GetSystemTime` on Windows, `clock_gettime` on POSIX) instead of converting
+  local time, which was an hour off in the repeated autumn DST hour (#37).
+- DUnitX tests (109) and `build.cmd` (Win64, Win32, Linux64 compile check).

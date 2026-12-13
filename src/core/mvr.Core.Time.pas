@@ -12,7 +12,7 @@ type
   /// <summary>A clock that returns the current time in UTC; inject one in tests.</summary>
   TClockFunc = reference to function: TDateTime;
 
-/// <summary>The current time in UTC.</summary>
+/// <summary>The current time in UTC, read from the UTC clock (not converted from local time).</summary>
 function NowUtc: TDateTime;
 /// <summary>The system clock as a TClockFunc (the default for code that takes an injectable clock).</summary>
 function SystemClock: TClockFunc;
@@ -32,6 +32,12 @@ function MonotonicMs: UInt64;
 implementation
 
 uses
+{$IFDEF MSWINDOWS}
+  Winapi.Windows,
+{$ENDIF}
+{$IFDEF POSIX}
+  Posix.Time,
+{$ENDIF}
   System.Classes,
   System.DateUtils,
   System.SysUtils;
@@ -41,9 +47,23 @@ const
   cMsPerDay = Int64(24) * 60 * 60 * 1000;
 
 function NowUtc: TDateTime;
+{$IFDEF MSWINDOWS}
+var
+  lSystemTime: TSystemTime;
 begin
-  Result := TTimeZone.Local.ToUniversalTime(Now);
+  // Read the UTC clock itself: converting local time is ambiguous in the hour that repeats when DST ends.
+  GetSystemTime(lSystemTime);
+  Result := SystemTimeToDateTime(lSystemTime);
 end;
+{$ENDIF}
+{$IFDEF POSIX}
+var
+  lSpec: timespec;
+begin
+  clock_gettime(CLOCK_REALTIME, @lSpec);
+  Result := IncMilliSecond(UnixToDateTime(lSpec.tv_sec, True), lSpec.tv_nsec div 1000000);
+end;
+{$ENDIF}
 
 function SystemClock: TClockFunc;
 begin

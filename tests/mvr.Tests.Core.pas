@@ -60,6 +60,8 @@ type
     procedure IsoWithOffsetIsConvertedToUtc;
     [Test]
     procedure UnixMsRoundTrip;
+    [Test]
+    procedure NowUtcMatchesTheUtcClock;
   end;
 
   [TestFixture]
@@ -286,6 +288,24 @@ begin
   Assert.AreEqual(Int64(1797033600500), UtcToUnixMs(lUtc));
   Assert.AreEqual(Int64(0), MilliSecondsBetween(lUtc, UnixMsToUtc(1797033600500)));
   Assert.AreEqual(Int64(0), UtcToUnixMs(UnixMsToUtc(0)));
+end;
+
+procedure TTimeTests.NowUtcMatchesTheUtcClock;
+var
+  lBefore: TDateTime;
+  lUtc: TDateTime;
+  lAfter: TDateTime;
+begin
+  // Unambiguous local time converted to UTC must agree with NowUtc; skip the repeated DST hour itself.
+  lBefore := Now;
+  lUtc := NowUtc;
+  lAfter := Now;
+  if TTimeZone.Local.IsAmbiguousTime(lBefore) or TTimeZone.Local.IsAmbiguousTime(lAfter) then
+  begin
+    Assert.Pass('local time is ambiguous right now');
+  end;
+  Assert.IsTrue(lUtc >= IncSecond(TTimeZone.Local.ToUniversalTime(lBefore), -1), 'NowUtc too early');
+  Assert.IsTrue(lUtc <= IncSecond(TTimeZone.Local.ToUniversalTime(lAfter), 1), 'NowUtc too late');
 end;
 
 { TLangTests }
