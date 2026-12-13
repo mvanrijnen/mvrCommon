@@ -40,4 +40,6 @@ consuming project when it moves its submodule past it.
   while it is extracted; first tests for `TPinnedDll`, with test resources that `build.cmd` compiles (#36).
 - `NowUtc` reads the UTC clock (`GetSystemTime` on Windows, `clock_gettime` on POSIX) instead of converting
   local time, which was an hour off in the repeated autumn DST hour (#37).
-- DUnitX tests (109) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `ToIso8601Utc` formats with `TFormatSettings.Invariant`: a locale with '.' as time separator gave no valid
+  ISO 8601 (#38).
+- DUnitX tests (110) and `build.cmd` (Win64, Win32, Linux64 compile check).

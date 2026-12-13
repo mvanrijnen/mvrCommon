@@ -62,6 +62,8 @@ type
     procedure UnixMsRoundTrip;
     [Test]
     procedure NowUtcMatchesTheUtcClock;
+    [Test]
+    procedure IsoIgnoresTheLocaleTimeSeparator;
   end;
 
   [TestFixture]
@@ -306,6 +308,21 @@ begin
   end;
   Assert.IsTrue(lUtc >= IncSecond(TTimeZone.Local.ToUniversalTime(lBefore), -1), 'NowUtc too early');
   Assert.IsTrue(lUtc <= IncSecond(TTimeZone.Local.ToUniversalTime(lAfter), 1), 'NowUtc too late');
+end;
+
+procedure TTimeTests.IsoIgnoresTheLocaleTimeSeparator;
+var
+  lSaved: TFormatSettings;
+begin
+  lSaved := FormatSettings;
+  try
+    FormatSettings.TimeSeparator := '.';
+    FormatSettings.DateSeparator := '/';
+    FormatSettings.DecimalSeparator := ',';
+    Assert.AreEqual('2026-12-12T19:15:44.123Z', ToIso8601Utc(EncodeDateTime(2026, 12, 12, 19, 15, 44, 123)));
+  finally
+    FormatSettings := lSaved;
+  end;
 end;
 
 { TLangTests }

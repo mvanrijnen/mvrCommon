@@ -76,7 +76,8 @@ end;
 
 function ToIso8601Utc(const AUtc: TDateTime): string;
 begin
-  Result := FormatDateTime(scIsoFormat, AUtc);
+  // Invariant settings: FormatDateTime replaces ':' with the locale's time separator.
+  Result := FormatDateTime(scIsoFormat, AUtc, TFormatSettings.Invariant);
 end;
 
 function TryIso8601ToUtc(const AText: string; out AUtc: TDateTime): Boolean;
