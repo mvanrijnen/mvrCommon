@@ -48,6 +48,18 @@ PowerShell module for make-release scripts: `Get-ExeVersion`, `ConvertTo-MsiVers
 Connects a project to mvrCommon (submodule on `stable`, `mvrcommon` skill, CLAUDE.md section); safe to re-run.
 See [consuming.md](consuming.md).
 
+## new-project.ps1
+
+```
+powershell -File tools\new-project.ps1 -Name MyTool -ProjectDir C:\Projects\MyTool [-CommonPath <mvrCommon folder>]
+```
+
+Creates a new Delphi VCL app (Win64) from `templates\vcl-app`: copies it, replaces the placeholder `MyApp` in file
+names and contents (byte order marks and line endings kept), gives each `.dproj` a new `ProjectGuid`, runs
+`git init -b main` and `setup-consumer.ps1`. Commits nothing, pushes nothing, creates no GitHub repository.
+`-CommonPath` links `3thParty\mvrCommon` to a local checkout (junction) instead of adding the submodule; `build.cmd`
+uses that for its template check. See [consuming.md](consuming.md#starting-a-new-project).
+
 ## ClaudeSessions.ps1
 
 Opens one Claude Code session per project in Windows Terminal tabs (after `claude update`): every tab starts in
@@ -67,5 +79,8 @@ are real builds: they increase the consumers' local build counters.
 
 ## build.cmd (in mvrCommon)
 
-Builds and runs the DUnitX tests for Win64 and Win32 and compiles every `src\core` unit for Linux64. Fails on any
-error, warning or hint in mvrCommon code.
+Builds and runs the DUnitX tests for Win64 and Win32, compiles every `src\core` unit for Linux64, and checks the
+project template: `new-project.ps1` generates it into `%TEMP%\mvrCommon-template\TplCheck` (linked to this working
+copy), its `build.cmd` builds app and tests without warnings or hints and runs the tests, and its i18n check must
+pass. Fails on any error, warning or hint in mvrCommon code. `build.cmd nolinux` and `build.cmd notemplate` skip
+a step.

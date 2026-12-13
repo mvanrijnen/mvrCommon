@@ -1,0 +1,21 @@
+# Delphi build output and IDE state
+/Win64/
+/Win32/
+Tests/Win64/
+Tests/Win32/
+__history/
+__recovery/
+*.dcu
+*.res
+*.local
+*.dsk
+*.dsv
+*.identcache
+*.stackdump
+
+# Generated at build time (mvrCommon tools\NextVersion.ps1)
+BuildNumber.json
+Source/Version.rc
+
+# Python bytecode (mvrCommon tools\i18n.py)
+__pycache__/

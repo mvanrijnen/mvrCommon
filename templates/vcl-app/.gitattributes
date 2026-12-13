@@ -1,0 +1,6 @@
+# Windows line endings in the working tree for everything text; git stores LF.
+* text=auto eol=crlf
+
+*.ico binary
+*.res binary
+*.vsf binary

@@ -32,4 +32,6 @@ consuming project when it moves its submodule past it.
   a problem), `--dfm` the stored DFM texts; multi-line texts, a `list` command, and an existing catalogue keeps its
   line endings (#32).
 - Release.psm1: `ConvertTo-MsiVersion -DailyCounter` gives `yy.mm.(dd*1000+xxx)` for a daily build counter (#33).
+- templates/vcl-app and tools/new-project.ps1: a new Delphi VCL app (Win64) on mvrCommon from its first build;
+  `build.cmd` generates and builds it on every run (`notemplate` skips that) (#34).
 - DUnitX tests (102) and `build.cmd` (Win64, Win32, Linux64 compile check).

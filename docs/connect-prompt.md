@@ -3,12 +3,16 @@
 Paste the prompt below into a Claude Code session that runs in the project's folder. The session connects the
 project to mvrCommon by itself: submodule, search paths, resources, CLAUDE.md section and the `/mvrcommon` skill.
 It then builds and commits following the project's own rules. It does not migrate any code yet; it reports the
-candidates for that.
+candidates for that. For a project that does not exist yet, step 0 makes it from the project template
+(`tools\new-project.ps1`, see [consuming.md](consuming.md#starting-a-new-project)) instead.
 
 ```text
 Connect this project to mvrCommon (https://github.com/mvanrijnen/mvrCommon), the shared Delphi code, tools and
 rules of my projects. Work autonomously; follow this project's own CLAUDE.md for issues, commits and pushes.
 
+0. New project (no code yet)? Do not connect by hand: create it from mvrCommon's template with
+     powershell -File <mvrCommon checkout>\tools\new-project.ps1 -Name <Name> -ProjectDir <folder>
+   It is connected from its first build; continue with step 3 (issue), 8 (build) and 9 (commit) only.
 1. Preconditions. Run git status. If the working tree has uncommitted changes that are not yours, stop and tell
    me; do not mix them into this work. If 3thParty\mvrCommon (or <code root>\3thParty\mvrCommon) already exists
    as a submodule, only check and complete the steps below.

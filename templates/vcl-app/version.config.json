@@ -1,0 +1,10 @@
+{
+  "name": "MyApp",
+  "description": "MyApp",
+  "company": "mvanrijnen",
+  "copyright": "Maurits van Rijnen, MIT license",
+  "scheme": "date",
+  "counter": "continuous",
+  "rcFile": "Source\\Version.rc",
+  "language": "0409"
+}

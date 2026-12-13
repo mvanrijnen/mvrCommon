@@ -26,8 +26,8 @@ It is a library, not an application: there are no releases. The projects include
 | `src/ui` | `mvr.UI.*`: VCL: light/dark/system theme |
 | `styles` | The VCL styles for `mvr.UI.Theme` |
 | `lang` | English catalogue of the units' Dutch UI texts |
-| `tools` | Version numbering, DCU output, i18n, release helpers, promotion to `stable`, consumer setup, a launcher for one Claude Code session per project |
-| `templates` | GitHub workflow (download stats), Claude Code skill and CLAUDE.md section for consuming projects |
+| `tools` | Version numbering, DCU output, i18n, release helpers, promotion to `stable`, consumer setup, new project from the template, a launcher for one Claude Code session per project |
+| `templates` | A project template for a new VCL app (`vcl-app`), GitHub workflow (download stats), Claude Code skill and CLAUDE.md section for consuming projects |
 | `tests` | DUnitX tests of every unit |
 | `docs` | [Units](docs/units.md), [using it in a project](docs/consuming.md), [conventions](docs/conventions.md), [tools](docs/tools.md) |
 
@@ -41,16 +41,35 @@ Add `3thParty\mvrCommon\src\core`, `...\src\win` and `...\src\ui` (as needed) to
 `tools\setup-consumer.ps1` does the submodule, the Claude Code skill and the CLAUDE.md section in one go. The full
 story is in [docs/consuming.md](docs/consuming.md).
 
+## Starting a new project
+
+`tools\new-project.ps1` creates a new Delphi VCL app (Win64) from `templates\vcl-app` that uses mvrCommon from
+its first build:
+
+```
+powershell -File <mvrCommon checkout>\tools\new-project.ps1 -Name MyTool -ProjectDir C:\Projects\MyTool
+```
+
+It copies the template, replaces the placeholder `MyApp` with the name, runs `git init` and `setup-consumer.ps1`
+(submodule on `stable`, skill, CLAUDE.md section). It commits and pushes nothing and creates no GitHub repository.
+The new project has `mvr.Win.DllSearch` first in the dpr, theme and language applied before the first form, the
+version resource, the language catalogues and the VCL styles, a DUnitX test project without VCL, `build.cmd` (app
+plus tests, fails on warnings or hints) and a CLAUDE.md with the house rules. See
+[docs/consuming.md](docs/consuming.md#starting-a-new-project).
+
 ## Connecting a project with Claude Code
 
-Paste this prompt into a Claude Code session in the project's folder; the session connects the project by itself
-and reports which local code mvrCommon could replace. The same prompt, with an explanation, is in
+For an existing project, paste this prompt into a Claude Code session in the project's folder (a new project starts
+from the template above instead); the session connects the project by itself and reports which local code mvrCommon could replace. The same prompt, with an explanation, is in
 [docs/connect-prompt.md](docs/connect-prompt.md).
 
 ```text
 Connect this project to mvrCommon (https://github.com/mvanrijnen/mvrCommon), the shared Delphi code, tools and
 rules of my projects. Work autonomously; follow this project's own CLAUDE.md for issues, commits and pushes.
 
+0. New project (no code yet)? Do not connect by hand: create it from mvrCommon's template with
+     powershell -File <mvrCommon checkout>\tools\new-project.ps1 -Name <Name> -ProjectDir <folder>
+   It is connected from its first build; continue with step 3 (issue), 8 (build) and 9 (commit) only.
 1. Preconditions. Run git status. If the working tree has uncommitted changes that are not yours, stop and tell
    me; do not mix them into this work. If 3thParty\mvrCommon (or <code root>\3thParty\mvrCommon) already exists
    as a submodule, only check and complete the steps below.
@@ -103,8 +122,9 @@ will lag behind `main` until a set of changes is ready.
 
 ## Building and testing
 
-`build.cmd` builds the DUnitX tests for Win64 and Win32 and runs them, and compiles every `src\core` unit for
-Linux64. It fails on any warning or hint. It needs RAD Studio 13 (DUnitX ships with it).
+`build.cmd` builds the DUnitX tests for Win64 and Win32 and runs them, compiles every `src\core` unit for
+Linux64, and generates and builds the project template (app and tests). It fails on any warning or hint. It needs
+RAD Studio 13 (DUnitX ships with it).
 
 ## Contributors
 

@@ -1,10 +1,15 @@
 @echo off
 REM Builds and checks mvrCommon. Run it before every push to main and before tools\promote-stable.ps1.
-REM   build.cmd            all steps
-REM   build.cmd nolinux    skip the Linux64 compile check
+REM   build.cmd                       all steps
+REM   build.cmd nolinux               skip the Linux64 compile check
+REM   build.cmd notemplate            skip the template check
+REM   build.cmd nolinux notemplate    both
 REM
 REM 1. tests\mvrCommonTests.dpr for Win64 and Win32 (uses every unit; DUnitX ships with RAD Studio) and runs both.
 REM 2. Every src\core unit for Linux64 (compile only, no link: the core must stay cross-platform for IPTVGateway).
+REM 3. Template check: tools\new-project.ps1 generates templates\vcl-app in %TEMP%\mvrCommon-template\TplCheck (linked
+REM    to this working copy, no submodule), whose build.cmd builds app and tests with MSBuild without warnings or
+REM    hints and runs the tests; then its Tools\i18n.cmd check.
 REM
 REM Toolchain from the central {CONFIG_ROOT}\build_d13.ini (CONFIG_ROOT default D:\Data, override with
 REM DELPHI_BUILD_CONFIG_PATH), like the build.cmd of every project on this machine.
@@ -30,11 +35,14 @@ set "SRC=%ROOT%\src\core;%ROOT%\src\win;%ROOT%\src\ui"
 set "DUNITX=%DELPHI_ROOT%\source\DunitX"
 set "NS=Winapi;System.Win;Vcl;System;Data"
 set "FAILED=0"
+set "SKIP_LINUX=0"
+set "SKIP_TEMPLATE=0"
+for %%A in (%*) do call :option %%~A
 
 for %%P in (Win64 Win32) do call :build_tests %%P
 if not "%FAILED%"=="0" goto :failed
 
-if /I "%~1"=="nolinux" goto :done
+if "%SKIP_LINUX%"=="1" goto :template
 set "LINUX_DCU=%TEMP%\mvrCommon-dcu\Linux64"
 if not exist "%LINUX_DCU%" mkdir "%LINUX_DCU%"
 echo === Linux64 compile check of src\core ===
@@ -49,6 +57,20 @@ for %%F in ("%ROOT%\src\core\*.pas") do (
 )
 if not "%FAILED%"=="0" goto :failed
 
+:template
+if "%SKIP_TEMPLATE%"=="1" goto :done
+echo === Template check (templates\vcl-app) ===
+set "TPL_DIR=%TEMP%\mvrCommon-template\TplCheck"
+REM Remove the junction to this working copy first (rmdir without /s removes only the link), then the rest.
+if exist "%TPL_DIR%\3thParty\mvrCommon" rmdir "%TPL_DIR%\3thParty\mvrCommon"
+if exist "%TPL_DIR%" rmdir /s /q "%TPL_DIR%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\new-project.ps1" -Name TplCheck -ProjectDir "%TPL_DIR%" -CommonPath "%ROOT%" >"%TEMP%\mvrCommon-template\new-project.txt" 2>&1
+if errorlevel 1 goto :template_new_failed
+call "%TPL_DIR%\build.cmd"
+if errorlevel 1 goto :template_failed
+call "%TPL_DIR%\Tools\i18n.cmd" check
+if errorlevel 1 goto :template_failed
+
 :done
 echo.
 echo === mvrCommon OK ===
@@ -57,6 +79,17 @@ exit /b 0
 :no_dcc
 echo ERROR: no dcc64.exe in %BDSBIN%.
 exit /b 66
+
+:option
+if /I "%~1"=="nolinux" set "SKIP_LINUX=1"
+if /I "%~1"=="notemplate" set "SKIP_TEMPLATE=1"
+exit /b 0
+
+:template_new_failed
+type "%TEMP%\mvrCommon-template\new-project.txt"
+:template_failed
+echo FAILED: template check
+goto :failed
 
 :failed
 echo.

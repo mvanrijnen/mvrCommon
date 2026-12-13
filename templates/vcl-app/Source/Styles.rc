@@ -1,0 +1,4 @@
+// VCL styles of mvr.UI.Theme (mvrCommon): Light and Dark, loaded by Vcl.Styles at startup. Replaces Custom_Styles
+// in the dproj, so the IDE's Project Options > Appearance page must stay empty.
+Windows11ModernLight VCLSTYLE "3thParty\\mvrCommon\\styles\\Windows11ModernLight.vsf"
+Windows11ModernDark VCLSTYLE "3thParty\\mvrCommon\\styles\\Windows11ModernDark.vsf"

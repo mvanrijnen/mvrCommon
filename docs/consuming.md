@@ -1,7 +1,38 @@
 # Using mvrCommon in a project
 
 With Claude Code, paste the prompt from [connect-prompt.md](connect-prompt.md) into a session in the project's
-folder: it performs the steps below by itself.
+folder: it performs the steps below by itself. A new project starts from the template instead (next section).
+
+## Starting a new project
+
+```
+powershell -File <path to an mvrCommon checkout>\tools\new-project.ps1 -Name MyTool -ProjectDir C:\Projects\MyTool
+```
+
+`-ProjectDir` must not exist or be empty. The script copies `templates\vcl-app`, replaces the placeholder `MyApp`
+(case-sensitive, in file names and contents; `-Name` must be a Delphi identifier), gives each `.dproj` a new
+`ProjectGuid`, runs `git init -b main` and `setup-consumer.ps1`. It commits nothing, pushes nothing and creates no
+GitHub repository. Then: `build.cmd`, describe the app in `CLAUDE.md`, `README.md` and `version.config.json`, and
+make the first commit.
+
+What the new project has (RDCManagerX is the reference for these choices):
+
+| File | Contents |
+|---|---|
+| `<Name>.dpr` | `mvr.Win.DllSearch` first; mvrCommon units through the search path (never `in '...'`); `ApplyStartupSettings` applies theme (`mvr.UI.Theme`) and language (`mvr.Core.Lang`) before `CreateForm`; `{$R}` for `Source\Version.rc`, `Source\Lang.rc` and `Source\Styles.rc` |
+| `<Name>.dproj` | Win64 Debug/Release; search path `Source` + mvrCommon `src\core;src\win;src\ui`; `DcuOutput.props` imported before and `Version.targets` after `CodeGear.Delphi.Targets`; `VerInfo_IncludeVerInfo` false; no `Custom_Styles`; `RcCompile` for the three .rc files; a PostBuildEvent that calls `Tools\afterbuild.cmd` when it exists |
+| `Source\<Name>.UI.Main.pas/.dfm` | Main form: `TranslateComponent(Self)` in `DoCreate`, one `_()` text in code, one DFM text |
+| `Source\<Name>.Core.Settings.pas` | `settings.json` in `%APPDATA%\<Name>` (theme, language) via `TAppPaths`/`TAtomicFile`, without VCL |
+| `Source\Lang.rc`, `Source\Lang\en.po`, `Source\Styles.rc` | `LANG_EN` + `MVR_LANG_EN`; Windows11ModernLight/Dark from the submodule |
+| `Tests\<Name>Tests.dpr/.dproj` | DUnitX console with one test; search path without `src\ui`, so no VCL in the test exe |
+| `build.cmd` | MSBuild of app and tests (Win64), runs the tests, fails on any compiler warning or hint |
+| `Tools\i18n.cmd`, `Tools\afterbuild.cmd` | `i18n.py --code --dfm`; an empty after-build hook |
+| `version.config.json` | Scheme `date` (`yyyy.mm.dd.xxx`), counter `continuous`: the build number never resets. Set `"counter": "daily"` for a number that restarts every day (RDCManagerX does that; its MSI version then needs `ConvertTo-MsiVersion -DailyCounter`) |
+| `.gitignore`, `.gitattributes` | Build output, `BuildNumber.json`, the generated `Source\Version.rc`, `__pycache__`; CRLF in the working tree |
+| `CLAUDE.md` | House rules (build and test, no warnings or hints, UTF-8 with BOM and CRLF, English in code and on GitHub, coding style) plus the mvrCommon section from `setup-consumer.ps1` |
+
+mvrCommon's `build.cmd` generates the template into `%TEMP%\mvrCommon-template\TplCheck` on every run and builds
+it, so the template keeps building against the current units.
 
 ## 1. Add the submodule
 

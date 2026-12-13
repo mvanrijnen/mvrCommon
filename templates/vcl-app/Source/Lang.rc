@@ -1,0 +1,4 @@
+// English UI catalogues (gettext .po, Dutch msgid -> English msgstr), read by mvr.Core.Lang (mvrCommon).
+// LANG_EN: this project's texts, maintained with Tools\i18n.cmd. MVR_LANG_EN: the texts of the mvrCommon units.
+LANG_EN RCDATA "Source\\Lang\\en.po"
+MVR_LANG_EN RCDATA "3thParty\\mvrCommon\\lang\\en.po"
