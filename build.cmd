@@ -96,6 +96,12 @@ echo.
 echo === mvrCommon FAILED ===
 exit /b 1
 
+:resources_failed
+type "%DCU_OUT%\brcc.txt"
+echo FAILED: test resources %PLATFORM%
+set "FAILED=1"
+exit /b 0
+
 :build_tests
 set "PLATFORM=%~1"
 set "DCC=dcc64.exe"
@@ -105,6 +111,13 @@ set "EXE_OUT=%ROOT%\.Output\%PLATFORM%\Tests"
 if not exist "%DCU_OUT%" mkdir "%DCU_OUT%"
 if not exist "%EXE_OUT%" mkdir "%EXE_OUT%"
 echo === Build tests (%PLATFORM%) ===
+REM dcc does not compile .rc files itself: the test resources (TPinnedDllTests) go through brcc32 first; their paths
+REM are relative to the tests folder.
+pushd "%ROOT%\tests"
+"%BDSBIN%\brcc32.exe" -fo"%ROOT%\tests\PinnedDllTest.res" PinnedDllTest.rc >"%DCU_OUT%\brcc.txt" 2>&1
+set "RC=%ERRORLEVEL%"
+popd
+if not "%RC%"=="0" goto :resources_failed
 "%BDSBIN%\%DCC%" -Q -B "%ROOT%\tests\mvrCommonTests.dpr" -U"%SRC%;%DUNITX%" -I"%DUNITX%" -N"%DCU_OUT%" -E"%EXE_OUT%" -NS"%NS%" -DDEBUG >"%DCU_OUT%\build.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 REM The library must build without warnings or hints of its own (DUnitX's are not ours).

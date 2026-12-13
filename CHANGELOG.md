@@ -36,4 +36,6 @@ consuming project when it moves its submodule past it.
   `build.cmd` generates and builds it on every run (`notemplate` skips that) (#34).
 - `TLogger.Clear` (empties the log and drops its backups under the lock) and `mvr.Win.StackTrace` (exception call
   stacks as module+offset, `ExceptionText` for a log line) (#35).
-- DUnitX tests (104) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `TPinnedDllSpec.Compression` (`TPinnedDllCompression.None`/`Gzip`): a gzip-compressed DLL resource is decompressed
+  while it is extracted; first tests for `TPinnedDll`, with test resources that `build.cmd` compiles (#36).
+- DUnitX tests (108) and `build.cmd` (Win64, Win32, Linux64 compile check).

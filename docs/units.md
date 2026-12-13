@@ -26,7 +26,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 | Unit | Main types and routines | Replaces |
 |---|---|---|
 | `mvr.Win.DllSearch` | Initialization restricts the DLL search path to System32; `IsDllSearchRestricted`. Must be the first unit in the dpr. | `RdcmX.DllSearch` |
-| `mvr.Win.PinnedDll` | `TPinnedDll.Load(TPinnedDllSpec, out Path, out Error)`, `FileSha256`; `TPinnedDllSpec` (resource, base name, SHA-256, install and extract folder, app name) | `RdcmX.PinnedDll` |
+| `mvr.Win.PinnedDll` | `TPinnedDll.Load(TPinnedDllSpec, out Path, out Error)`, `FileSha256`; `TPinnedDllSpec` (resource, base name, SHA-256, install and extract folder, app name, `Compression` None/Gzip) | `RdcmX.PinnedDll` |
 | `mvr.Win.Http` | `THttpsClient` (WinHTTP, https only, redirect allow-list, size cap, system proxy), `THttpResult`, `TAllowUrlFunc` | WinHTTP code in the update checks of DesktopIconKeeper and RDCManagerX |
 | `mvr.Win.UpdateCheck` | `TWinUpdateCheck.FetchLatestRelease(Repo, UserAgent, out Release, out Error)`: version.json first, API fallback | `TUpdateCheck.FetchLatestRelease`, `RdcFetchLatestRelease` |
 | `mvr.Win.Autostart` | `TAutostart` (`IsEnabled`, `SetEnabled`, `BuildCommand`; per value name, with arguments) | `IconKeeper.Core.Autostart` |

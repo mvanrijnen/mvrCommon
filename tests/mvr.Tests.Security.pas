@@ -1,6 +1,7 @@
 unit mvr.Tests.Security;
 
-{ Tests of the security units: Crypto, Url, AuthThrottle. }
+{ Tests of the security units: Crypto, Url, AuthThrottle, PinnedDll. The PinnedDll tests extract the test resources
+  of PinnedDllTest.rc (not a DLL, so LoadLibrary fails after the hash check) to a temporary folder. }
 
 interface
 
@@ -82,6 +83,25 @@ type
   end;
 
   [TestFixture]
+  TPinnedDllTests = class
+  private
+    FDir: string;
+  public
+    [Setup]
+    procedure Setup;
+    [TearDown]
+    procedure TearDown;
+    [Test]
+    procedure ExtractsGzipResource;
+    [Test]
+    procedure ExtractsPlainResource;
+    [Test]
+    procedure RefusesWrongHash;
+    [Test]
+    procedure ReportsMissingResource;
+  end;
+
+  [TestFixture]
   TAuthThrottleTests = class
   private
     FNowMs: UInt64;
@@ -109,10 +129,85 @@ type
 implementation
 
 uses
+  Winapi.Windows,
+  System.IOUtils,
   System.SysUtils,
   mvr.Core.AuthThrottle,
   mvr.Core.Crypto,
-  mvr.Core.Url;
+  mvr.Core.Url,
+  mvr.Win.PinnedDll;
+
+{$R 'PinnedDllTest.res' 'PinnedDllTest.rc'}
+
+const
+  // SHA-256 of tests\data\pinned-test.bin (also the content of pinned-test.bin.gz).
+  scPinnedTestSha256 = 'dbf128c3aad4e3cb71ef77c66944844b8c982153907392b148c1a8f4a39de634';
+
+function PinnedSpec(const ADir, AResource, ABaseName, ASha256: string; const ACompression: TPinnedDllCompression): TPinnedDllSpec;
+begin
+  Result.Resource := AResource;
+  Result.BaseName := ABaseName;
+  Result.Sha256 := ASha256;
+  Result.InstallFolder := ADir;
+  Result.ExtractFolder := TPath.Combine(ADir, 'bin');
+  Result.AppName := 'mvrCommonTests';
+  Result.Compression := ACompression;
+end;
+
+{ TPinnedDllTests }
+
+procedure TPinnedDllTests.Setup;
+begin
+  FDir := TPath.Combine(TPath.GetTempPath, 'mvrCommonTests-' + TGUID.NewGuid.ToString);
+  ForceDirectories(FDir);
+end;
+
+procedure TPinnedDllTests.TearDown;
+begin
+  TDirectory.Delete(FDir, True);
+end;
+
+procedure TPinnedDllTests.ExtractsGzipResource;
+var
+  lModule: HMODULE;
+  lPath: string;
+  lError: string;
+begin
+  lModule := TPinnedDll.Load(PinnedSpec(FDir, 'MVR_TEST_PINNED_GZ', 'pinnedGz', scPinnedTestSha256, TPinnedDllCompression.Gzip), lPath, lError);
+  Assert.AreEqual(NativeUInt(0), NativeUInt(lModule), 'a text file is no DLL');
+  Assert.AreEqual(TPath.Combine(FDir, 'bin\pinnedGz-' + Copy(scPinnedTestSha256, 1, 16) + '.dll'), lPath);
+  Assert.AreEqual(scPinnedTestSha256, TPinnedDll.FileSha256(lPath));
+  Assert.IsFalse(lError.Contains('changed'), lError);
+end;
+
+procedure TPinnedDllTests.ExtractsPlainResource;
+var
+  lPath: string;
+  lError: string;
+begin
+  TPinnedDll.Load(PinnedSpec(FDir, 'MVR_TEST_PINNED', 'pinnedPlain', scPinnedTestSha256, TPinnedDllCompression.None), lPath, lError);
+  Assert.AreEqual(scPinnedTestSha256, TPinnedDll.FileSha256(lPath));
+end;
+
+procedure TPinnedDllTests.RefusesWrongHash;
+var
+  lModule: HMODULE;
+  lPath: string;
+  lError: string;
+begin
+  lModule := TPinnedDll.Load(PinnedSpec(FDir, 'MVR_TEST_PINNED_GZ', 'pinnedWrong', StringOfChar('0', 64), TPinnedDllCompression.Gzip), lPath, lError);
+  Assert.AreEqual(NativeUInt(0), NativeUInt(lModule));
+  Assert.Contains(lError, 'changed after extraction');
+end;
+
+procedure TPinnedDllTests.ReportsMissingResource;
+var
+  lPath: string;
+  lError: string;
+begin
+  TPinnedDll.Load(PinnedSpec(FDir, 'MVR_TEST_MISSING', 'pinnedMissing', scPinnedTestSha256, TPinnedDllCompression.None), lPath, lError);
+  Assert.Contains(lError, 'is not embedded');
+end;
 
 { TCryptoTests }
 
@@ -398,6 +493,7 @@ end;
 initialization
   TDUnitX.RegisterTestFixture(TCryptoTests);
   TDUnitX.RegisterTestFixture(TUrlTests);
+  TDUnitX.RegisterTestFixture(TPinnedDllTests);
   TDUnitX.RegisterTestFixture(TAuthThrottleTests);
 
 end.
