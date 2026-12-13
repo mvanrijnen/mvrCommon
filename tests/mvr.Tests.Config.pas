@@ -284,6 +284,8 @@ begin
   ExpectError('name: x' + sLineBreak + 'port: abc', 'port');
   ExpectError('name: x' + sLineBreak + 'port: 0x1F', 'port');
   ExpectError('name: x' + sLineBreak + 'port: 1.5', 'port');
+  ExpectError('name: x' + sLineBreak + 'port: "8080"', 'port');
+  ExpectError('name: x' + sLineBreak + 'ratio: "0.5"', 'ratio');
   ExpectError('name: x' + sLineBreak + 'port: 3000000000', 'port');
   ExpectError('name: x' + sLineBreak + 'max-count: -1', 'max-count');
   ExpectError('name: x' + sLineBreak + 'enabled: yes', 'enabled');

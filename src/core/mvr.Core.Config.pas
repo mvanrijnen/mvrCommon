@@ -12,7 +12,7 @@ unit mvr.Core.Config;
     name with a lower-case first letter (HttpPort -> httpPort). Keys are case-sensitive.
   - Defaults are whatever the constructor sets: a key that is absent leaves the property alone, unless the property
     is marked [ConfigRequired].
-  - Types: string, the integer types (decimal digits only, range-checked), Boolean (true/false), other enumerations
+  - Types: string, the integer types (an unquoted YAML integer of decimal digits, range-checked), Boolean (true/false), other enumerations
     by name (case-insensitive), Single/Double/Extended, Currency (exact), TDateTime (ISO 8601, UTC), dynamic arrays of
     these, nested objects, lists (a class with Clear, Add(Item), Count and Items[], such as TObjectList<T> or
     TList<string>), IYAMLValue (a free subtree, cloned, for options that a plugin reads itself; ToJson turns one into
@@ -429,7 +429,7 @@ begin
       end;
     tkInteger, tkInt64:
       begin
-        if ANode.IsNull or not IsDecimalInteger(lText) or not TryStrToInt64(lText, lInt) then
+        if not ANode.IsInteger or not IsDecimalInteger(lText) or not TryStrToInt64(lText, lInt) then
         begin
           Fail(APath, Format(_(rsInvalidValue), [lText, _(rsKindInteger)]));
         end;

@@ -51,4 +51,5 @@ consuming project when it moves its submodule past it.
   comments; JSON input and `ConvertJsonFile`). First vendored third-party code: VSoft.YAML
   (https://github.com/VSoftTechnologies/VSoft.YAML, Apache-2.0) in `3thParty\VSoft.YAML`; a project that uses the
   unit adds its search path and credits it (#40).
+- `mvr.Core.Config`: an integer property needs an unquoted YAML integer; `"8470"` is text, as in JSON (#41).
 - DUnitX tests (122) and `build.cmd` (Win64, Win32, Linux64 compile check).
