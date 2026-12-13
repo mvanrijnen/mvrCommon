@@ -70,6 +70,9 @@ type
     procedure Error(const AFormat: string; const AArgs: array of const); overload;
     /// <summary>Error with the message and class of an exception.</summary>
     procedure Exception(const AContext: string; const AException: System.SysUtils.Exception);
+    /// <summary>Empties the log file and deletes its rotated backups, under the lock (no line from another thread
+    /// in between); False when the file could not be emptied (locked by another program, no access).</summary>
+    function Clear: Boolean;
     /// <summary>Full path of the log file.</summary>
     property FileName: string read FFileName;
     /// <summary>Disabled = nothing is written.</summary>
@@ -251,6 +254,36 @@ end;
 procedure TLogger.Error(const AFormat: string; const AArgs: array of const);
 begin
   Log(TLogLevel.Error, Format(AFormat, AArgs));
+end;
+
+function TLogger.Clear: Boolean;
+var
+  lStream: TFileStream;
+  i: Integer;
+begin
+  Result := True;
+  FLock.Enter;
+  try
+    try
+      if FileExists(FFileName) then
+      begin
+        lStream := TFileStream.Create(FFileName, fmOpenWrite or fmShareDenyWrite);
+        try
+          lStream.Size := 0;
+        finally
+          lStream.Free;
+        end;
+      end;
+      for i := 1 to Max(FBackupCount, 1) do
+      begin
+        System.SysUtils.DeleteFile(GetBackupName(i));
+      end;
+    except
+      Result := False;
+    end;
+  finally
+    FLock.Leave;
+  end;
 end;
 
 procedure TLogger.Exception(const AContext: string; const AException: System.SysUtils.Exception);

@@ -8,7 +8,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 | Unit | Main types and routines | Replaces |
 |---|---|---|
 | `mvr.Core.Lang` | `TUiLanguage` (System/Dutch/English), `_()`, `SetUiLanguage`, `ResolveLanguageCode`, `SystemLanguageCode`, `UiLanguageFromName`, `ParsePoCatalogue`, `TranslateComponent`/`TranslateComponentWith` (stored designer texts of a form, RTTI only) | `IconKeeper.Core.Lang`, `RdcmX.Lang` |
-| `mvr.Core.Log` | `TLogger` (levels, Format overloads, `Exception`, rotation `MaxSizeBytes`/`BackupCount`, `UseUtc`, `OnLine` hook), `TLogLevel` | `IconKeeper.Core.Log`, `TRdcLog`, `CoinTrader.Core.Log` (file part) |
+| `mvr.Core.Log` | `TLogger` (levels, Format overloads, `Exception`, rotation `MaxSizeBytes`/`BackupCount`, `Clear`, `UseUtc`, `OnLine` hook), `TLogLevel` | `IconKeeper.Core.Log`, `TRdcLog`, `CoinTrader.Core.Log` (file part) |
 | `mvr.Core.LogRing` | `TLogRing` (last N lines in memory, `Since(seq, minLevel, max)` for polling log views), `TLogRingLine` | `TLogRing` (IPTVGateway), the recent-lines buffer of `CoinTrader.Core.Log` |
 | `mvr.Core.Time` | `NowUtc`, `TClockFunc`/`SystemClock`, `ToIso8601Utc`, `TryIso8601ToUtc`, `UnixMsToUtc`, `UtcToUnixMs`, `UtcToLocal`, `MonotonicMs` | `CoinTrader.Core.Time`, IPTV `DateTimeToIsoUtc`/`NowUtc`, Bitvavo Unix-ms helpers |
 | `mvr.Core.Files` | `TAtomicFile` (`WriteText`/`WriteBytes` with optional `.bak`, `ReadText`, `TryReadText`, `RecoverInterruptedSave`, `ReplaceFile`), `TAppPaths` (`ExeDir`, `RoamingDataDir`, `LocalDataDir`, `CommonDataDir` with env override, `SeedFile`) | `TAppFiles` (DesktopIconKeeper), atomic saves in RDCManagerX (4x), IPTV `ReplaceFileAtomic`/`RecoverInterruptedSave`, CoinTrader `DefaultDataDir` |
@@ -31,6 +31,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 | `mvr.Win.UpdateCheck` | `TWinUpdateCheck.FetchLatestRelease(Repo, UserAgent, out Release, out Error)`: version.json first, API fallback | `TUpdateCheck.FetchLatestRelease`, `RdcFetchLatestRelease` |
 | `mvr.Win.Autostart` | `TAutostart` (`IsEnabled`, `SetEnabled`, `BuildCommand`; per value name, with arguments) | `IconKeeper.Core.Autostart` |
 | `mvr.Win.SingleInstance` | `TSingleInstance` (`IsFirst`, `SignalFirst`, `ActivateMessage`) | ad-hoc mutexes |
+| `mvr.Win.StackTrace` | `TStackTrace` (`Install`: exceptions carry their call stack in `E.StackTrace`; `AddressText` = module+$offset for the .map; `ExceptionText(Context, E)` for a log line) | `TRdcLog` (RDCManagerX) |
 | `mvr.Win.Shell` | `TShellHelper` (`OpenHttpsUrl` with safety check, `OpenFile`, `ShowInExplorer`, `DownloadsFolder`, `IsRunningFromDownloads`) | `RdcOpenAuthUrl`, `WarnIfStartedFromDownloads`, ShellExecute calls |
 | `mvr.Win.ConsoleHost` | `TConsoleHost.Run(Worker, Banner)` (Ctrl+C/close/logoff/shutdown, QuickEdit off, queued console writer, exit code), `WriteLine`, `DisableQuickEdit`, `IsStopRequested` | `CoinTraderConsole.dpr`, the IPTV console daemon |
 | `mvr.Win.EventLog` | `TEventLogWriter` (`Write(Level, Text)` to the Application log) | `TService.LogMessage` use in IPTVGateway |

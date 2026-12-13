@@ -34,4 +34,6 @@ consuming project when it moves its submodule past it.
 - Release.psm1: `ConvertTo-MsiVersion -DailyCounter` gives `yy.mm.(dd*1000+xxx)` for a daily build counter (#33).
 - templates/vcl-app and tools/new-project.ps1: a new Delphi VCL app (Win64) on mvrCommon from its first build;
   `build.cmd` generates and builds it on every run (`notemplate` skips that) (#34).
-- DUnitX tests (102) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `TLogger.Clear` (empties the log and drops its backups under the lock) and `mvr.Win.StackTrace` (exception call
+  stacks as module+offset, `ExceptionText` for a log line) (#35).
+- DUnitX tests (104) and `build.cmd` (Win64, Win32, Linux64 compile check).

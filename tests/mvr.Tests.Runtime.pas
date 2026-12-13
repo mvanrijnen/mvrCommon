@@ -1,6 +1,6 @@
 unit mvr.Tests.Runtime;
 
-{ Tests of the runtime units: Files, Log, LogRing, CallbackGuard, Worker, Theme (pure parts). They use a temporary
+{ Tests of the runtime units: Files, Log, LogRing, StackTrace, CallbackGuard, Worker, Theme (pure parts). They use a temporary
   folder that is removed afterwards. }
 
 interface
@@ -49,6 +49,10 @@ type
     procedure RingKeepsNewestLines;
     [Test]
     procedure RingFiltersAndLimits;
+    [Test]
+    procedure ClearEmptiesAndDropsBackups;
+    [Test]
+    procedure StackTraceNamesModuleAndCapturesFrames;
   end;
 
   [TestFixture]
@@ -83,6 +87,7 @@ uses
   mvr.Core.Log,
   mvr.Core.LogRing,
   mvr.Core.Worker,
+  mvr.Win.StackTrace,
   mvr.UI.Theme;
 
 function NewTempDir: string;
@@ -229,6 +234,51 @@ begin
   Assert.IsTrue(FileExists(TPath.Combine(FDir, 'r.2.log')));
   Assert.IsFalse(FileExists(TPath.Combine(FDir, 'r.3.log')));
   Assert.IsTrue(TFile.GetSize(TPath.Combine(FDir, 'r.log')) < 1200);
+end;
+
+procedure TLogTests.ClearEmptiesAndDropsBackups;
+var
+  lLogger: TLogger;
+  i: Integer;
+begin
+  lLogger := TLogger.Create(TPath.Combine(FDir, 'c.log'));
+  try
+    lLogger.MaxSizeBytes := 500;
+    for i := 1 to 50 do
+    begin
+      lLogger.Info('line %d with some padding to fill the file', [i]);
+    end;
+    Assert.IsTrue(FileExists(TPath.Combine(FDir, 'c.1.log')));
+    Assert.IsTrue(lLogger.Clear);
+    Assert.AreEqual(Int64(0), TFile.GetSize(TPath.Combine(FDir, 'c.log')));
+    Assert.IsFalse(FileExists(TPath.Combine(FDir, 'c.1.log')));
+    lLogger.Info('after');
+  finally
+    lLogger.Free;
+  end;
+  Assert.Contains(TFile.ReadAllText(TPath.Combine(FDir, 'c.log')), 'after');
+end;
+
+procedure TLogTests.StackTraceNamesModuleAndCapturesFrames;
+var
+  lText: string;
+  lExe: string;
+begin
+  lExe := ExtractFileName(ParamStr(0));
+  Assert.StartsWith(lExe + '+$', TStackTrace.AddressText(@TStackTrace.AddressText));
+  TStackTrace.Install;
+  Assert.IsTrue(TStackTrace.IsInstalled);
+  lText := '';
+  try
+    raise EAbort.Create('test');
+  except
+    on E: EAbort do
+    begin
+      lText := TStackTrace.ExceptionText('ctx', E);
+    end;
+  end;
+  Assert.StartsWith('ctx: EAbort: test, address ' + lExe + '+$', lText);
+  Assert.Contains(lText, 'Stack:' + sLineBreak + '    ' + lExe + '+$');
 end;
 
 procedure TLogTests.RingKeepsNewestLines;

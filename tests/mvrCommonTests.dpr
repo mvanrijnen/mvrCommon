@@ -34,6 +34,7 @@ uses
   mvr.Win.PinnedDll,
   mvr.Win.Shell,
   mvr.Win.SingleInstance,
+  mvr.Win.StackTrace,
   mvr.Win.UpdateCheck,
   mvr.UI.Theme,
   {$ENDIF}
