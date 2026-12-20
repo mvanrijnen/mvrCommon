@@ -13,6 +13,8 @@ consuming project when it moves its submodule past it.
   - ui: Theme
 - Tools: NextVersion.ps1 + Version.targets (version.config.json), DcuOutput.props, i18n.py, Release.psm1,
   promote-stable.ps1, setup-consumer.ps1.
+- Tools: sign-certumcloud.ps1, Authenticode signing of release files (from RDCManagerX's Tools\sign.ps1;
+  thumbprint also per user in %APPDATA%\mvrCommon\signing.json).
 - Templates: download stats workflow, `mvrcommon` Claude Code skill, CLAUDE.md section for consumers.
 - setup-consumer.ps1: -SubPath for projects with their Delphi code in a subfolder; reads files as UTF-8 (#21).
 - promote-stable.ps1: per-consumer submodule path, .\ for cmd files, Debug/test builds of consumers (#22).

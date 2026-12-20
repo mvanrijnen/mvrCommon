@@ -43,6 +43,15 @@ PowerShell module for make-release scripts: `Get-ExeVersion`, `ConvertTo-MsiVers
 `ConvertTo-MsiVersion` gives `yy.mm.xxx`; a project with `"counter": "daily"` passes `-DailyCounter` for
 `yy.mm.(dd*1000+xxx)`, otherwise its MSI version would drop when the counter restarts.
 
+## sign-certumcloud.ps1
+
+Authenticode signing for release scripts and Inno Setup (`SignTool`): `-IsConfigured` prints yes/no; otherwise it
+signs each file with SHA-256 and an RFC 3161 timestamp and verifies it (`-Description` product name, optional `-Url`).
+Made for Certum's open-source cloud certificate (SimplySign Desktop logged in puts it in the certificate store);
+any certificate in the store works by thumbprint. The thumbprint comes from `MVR_SIGN_THUMBPRINT`, a project's own
+git-ignored `-ConfigFile`, or per user `%APPDATA%\mvrCommon\signing.json` (`{"thumbprint": "...", "timestampUrl": "..."}`),
+never from git. Without one nothing is signed and the build still works.
+
 ## setup-consumer.ps1
 
 Connects a project to mvrCommon (submodule on `stable`, `mvrcommon` skill, CLAUDE.md section); safe to re-run.
