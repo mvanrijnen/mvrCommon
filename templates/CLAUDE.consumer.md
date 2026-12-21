@@ -20,6 +20,11 @@
   (MARS, Indy, mORMot). In doubt: keep it local and add a candidate line under "Not (yet) shared" in
   mvrCommon's `docs\units.md`.
 - Commit only submodule pointers that are on mvrCommon's `stable` branch, each in its own commit.
+- **Signed releases:** every published Windows binary (exe, setup.exe and its uninstaller, msi) is signed with
+  `3thParty\mvrCommon\tools\sign-certumcloud.ps1` (Authenticode, SHA-256, timestamp) from the release script; the
+  SHA-256 sums are of the signed files. Nothing about the certificate goes into git (thumbprint in
+  `MVR_SIGN_THUMBPRINT` or `%APPDATA%\mvrCommon\signing.json`); without one nothing is signed and the build works.
+  The `/signed-release` skill (`.claude\skills\signed-release`) has the steps for a (test) release and the checks.
 - UI texts of mvrCommon units: the .rc embeds `3thParty\mvrCommon\lang\en.po` as `MVR_LANG_EN RCDATA` next to the
   project's own `LANG_EN` (only when the project uses `mvr.Core.Lang`).
 <!-- mvrCommon:end -->

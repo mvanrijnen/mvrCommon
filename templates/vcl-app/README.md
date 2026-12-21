@@ -15,3 +15,6 @@ build.cmd
 `build.cmd [Debug|Release]` builds the app and the tests (Win64) and runs the tests. It needs RAD Studio 13 and
 the shared [mvrCommon](https://github.com/mvanrijnen/mvrCommon) library in `3thParty\mvrCommon` (a git submodule
 on its `stable` branch: `git submodule update --init` after a plain clone).
+
+Releases come from `Tools\make-release.ps1`: a portable zip with the signed exe, `version.json` and
+`SHA256SUMS.txt`.

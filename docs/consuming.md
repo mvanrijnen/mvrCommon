@@ -27,6 +27,7 @@ What the new project has (RDCManagerX is the reference for these choices):
 | `Tests\<Name>Tests.dpr/.dproj` | DUnitX console with one test; search path without `src\ui`, so no VCL in the test exe |
 | `build.cmd` | MSBuild of app and tests (Win64), runs the tests, fails on any compiler warning or hint |
 | `Tools\i18n.cmd`, `Tools\afterbuild.cmd` | `i18n.py --code --dfm`; an empty after-build hook |
+| `Tools\make-release.ps1`, `LICENSE` | Release build, the exe signed with `sign-certumcloud.ps1` when a certificate is configured, portable zip (exe + LICENSE), `version.json`, `SHA256SUMS.txt`; `-Publish` makes the GitHub release. MIT license with the current year |
 | `version.config.json` | Scheme `date` (`yyyy.mm.dd.xxx`), counter `continuous`: the build number never resets. Set `"counter": "daily"` for a number that restarts every day (RDCManagerX does that; its MSI version then needs `ConvertTo-MsiVersion -DailyCounter`) |
 | `.gitignore`, `.gitattributes` | Build output, `BuildNumber.json`, the generated `Source\Version.rc`, `__pycache__`; CRLF in the working tree |
 | `CLAUDE.md` | House rules (build and test, no warnings or hints, UTF-8 with BOM and CRLF, English in code and on GitHub, coding style) plus the mvrCommon section from `setup-consumer.ps1` |
@@ -42,7 +43,7 @@ powershell -File <path to an mvrCommon checkout>\tools\setup-consumer.ps1 -Proje
 ```
 
 This runs `git submodule add -b stable https://github.com/mvanrijnen/mvrCommon.git 3thParty/mvrCommon`, copies the
-`mvrcommon` Claude Code skill to `.claude\skills\mvrcommon` and adds the mvrCommon section to the project's
+`mvrcommon` and `signed-release` Claude Code skills to `.claude\skills` and adds the mvrCommon section to the project's
 `CLAUDE.md`. Nothing is committed: review and commit it under the project's own rules.
 
 Why a submodule on `stable`: the project records the exact mvrCommon commit it was built and tested with, an update

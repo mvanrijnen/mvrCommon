@@ -3,8 +3,8 @@
 #   powershell -File <mvrCommon>\tools\new-project.ps1 -Name MyTool -ProjectDir C:\Projects\MyTool
 #
 # 1. Copies templates\vcl-app to -ProjectDir (which must not exist or be empty).
-# 2. Replaces the placeholder "MyApp" (case-sensitive) in file names and file contents with -Name, and gives every
-#    .dproj a new ProjectGuid. Byte order marks and line endings of each file are kept.
+# 2. Replaces the placeholder "MyApp" (case-sensitive) in file names and file contents with -Name, {{YEAR}} with the
+#    current year (LICENSE), and gives every .dproj a new ProjectGuid. Byte order marks and line endings of each file are kept.
 # 3. git init (branch main) and tools\setup-consumer.ps1: the mvrCommon submodule on branch stable at
 #    3thParty\mvrCommon, the /mvrcommon skill and the mvrCommon section in CLAUDE.md.
 #
@@ -36,7 +36,7 @@ $project = (Resolve-Path $ProjectDir).Path
 # 1 + 2. Copy with renamed paths and replaced contents. Build output and generated files of the template folder
 # (when someone built it in place) are skipped.
 $skip = '\\(Win64|Win32|__history|__recovery|__pycache__|3thParty)(\\|$)|\\(BuildNumber\.json|Version\.rc)$|\.(res|dcu|local|identcache|dsk)$'
-$textExt = @('.pas', '.dpr', '.dproj', '.dfm', '.rc', '.po', '.json', '.cmd', '.md', '.gitignore', '.gitattributes')
+$textExt = @('.pas', '.dpr', '.dproj', '.dfm', '.rc', '.po', '.json', '.cmd', '.md', '.ps1', '.gitignore', '.gitattributes', 'LICENSE')
 $utf8 = New-Object Text.UTF8Encoding($false)
 foreach ($file in Get-ChildItem -Path $template -Recurse -File -Force) {
   $relative = $file.FullName.Substring($template.Length)
@@ -52,6 +52,7 @@ foreach ($file in Get-ChildItem -Path $template -Recurse -File -Force) {
   $hasBom = ($bytes.Length -ge 3) -and ($bytes[0] -eq 0xEF) -and ($bytes[1] -eq 0xBB) -and ($bytes[2] -eq 0xBF)
   $offset = if ($hasBom) { 3 } else { 0 }
   $text = $utf8.GetString($bytes, $offset, $bytes.Length - $offset).Replace($placeholder, $Name)
+  $text = $text.Replace('{{YEAR}}', (Get-Date).Year.ToString())
   if ($file.Extension -eq '.dproj') {
     $text = [regex]::Replace($text, '<ProjectGuid>\{[0-9A-Fa-f-]+\}</ProjectGuid>',
       { param($m) '<ProjectGuid>{' + [guid]::NewGuid().ToString().ToUpper() + '}</ProjectGuid>' })

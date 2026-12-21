@@ -22,6 +22,16 @@ adds to them.
   `BuildNumber.json` and writes the git-ignored `Source\Version.rc`. `VerInfo_IncludeVerInfo` stays false (one
   version resource). For a build number per day set `"counter": "daily"`.
 
+## Release
+
+- `Tools\make-release.ps1 [-NoBuild] [-Publish]` builds Release (with the tests), signs the exe when a certificate is
+  configured, and makes the portable zip (exe + LICENSE), `version.json` and `SHA256SUMS.txt` in
+  `Win64\Release\dist`. `-Publish` creates the GitHub release (tag `v<version>`) with the resolved issues in the
+  notes; commit and push first. Never publish the bare exe.
+- Signing: mvrCommon's `tools\sign-certumcloud.ps1` (see the mvrCommon section below); for the Certum cloud
+  certificate SimplySign Desktop must be running and logged in. A setup.exe (Inno Setup 6) or MSI (WiX 5, not 6+)
+  added later is signed the same way (Inno `SignTool` with `SignedUninstaller=yes`, the MSI after `wix build`).
+
 ## Language, GitHub and documentation
 
 - Everything on GitHub is **English**: README, docs, issues, commit messages, release notes. Code comments in

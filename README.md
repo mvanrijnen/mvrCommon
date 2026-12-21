@@ -27,7 +27,7 @@ It is a library, not an application: there are no releases. The projects include
 | `styles` | The VCL styles for `mvr.UI.Theme` |
 | `lang` | English catalogue of the units' Dutch UI texts |
 | `tools` | Version numbering, DCU output, i18n, release helpers, promotion to `stable`, consumer setup, new project from the template, a launcher for one Claude Code session per project |
-| `templates` | A project template for a new VCL app (`vcl-app`), GitHub workflow (download stats), Claude Code skill and CLAUDE.md section for consuming projects |
+| `templates` | A project template for a new VCL app (`vcl-app`), GitHub workflow (download stats), Claude Code skills (`mvrcommon`, `signed-release`) and CLAUDE.md section for consuming projects |
 | `3thParty` | Third-party code vendored once for all projects: [VSoft.YAML](https://github.com/VSoftTechnologies/VSoft.YAML) (Apache-2.0), the YAML parser of `mvr.Core.Config`; see [3thParty/DEPENDENCIES.md](3thParty/DEPENDENCIES.md) |
 | `tests` | DUnitX tests of every unit |
 | `docs` | [Units](docs/units.md), [using it in a project](docs/consuming.md), [conventions](docs/conventions.md), [tools](docs/tools.md) |
@@ -39,7 +39,7 @@ git submodule add -b stable https://github.com/mvanrijnen/mvrCommon.git 3thParty
 ```
 
 Add `3thParty\mvrCommon\src\core`, `...\src\win` and `...\src\ui` (as needed) to the project's unit search path.
-`tools\setup-consumer.ps1` does the submodule, the Claude Code skill and the CLAUDE.md section in one go. The full
+`tools\setup-consumer.ps1` does the submodule, the Claude Code skills and the CLAUDE.md section in one go. The full
 story is in [docs/consuming.md](docs/consuming.md).
 
 ## Starting a new project
@@ -52,10 +52,10 @@ powershell -File <mvrCommon checkout>\tools\new-project.ps1 -Name MyTool -Projec
 ```
 
 It copies the template, replaces the placeholder `MyApp` with the name, runs `git init` and `setup-consumer.ps1`
-(submodule on `stable`, skill, CLAUDE.md section). It commits and pushes nothing and creates no GitHub repository.
+(submodule on `stable`, skills, CLAUDE.md section). It commits and pushes nothing and creates no GitHub repository.
 The new project has `mvr.Win.DllSearch` first in the dpr, theme and language applied before the first form, the
 version resource, the language catalogues and the VCL styles, a DUnitX test project without VCL, `build.cmd` (app
-plus tests, fails on warnings or hints) and a CLAUDE.md with the house rules. See
+plus tests, fails on warnings or hints), a release script that signs the exe, and a CLAUDE.md with the house rules. See
 [docs/consuming.md](docs/consuming.md#starting-a-new-project).
 
 ## Connecting a project with Claude Code
@@ -81,7 +81,7 @@ rules of my projects. Work autonomously; follow this project's own CLAUDE.md for
      git submodule add -b stable https://github.com/mvanrijnen/mvrCommon.git <code root>/3thParty/mvrCommon
      powershell -File <code root>\3thParty\mvrCommon\tools\setup-consumer.ps1 -ProjectDir . -SubPath <code root>/3thParty/mvrCommon
    (leave -SubPath out when the code root is the repository root). This adds the mvrCommon section to CLAUDE.md
-   and the skill .claude\skills\mvrcommon\SKILL.md.
+   and the skills .claude\skills\mvrcommon and .claude\skills\signed-release.
 5. Read 3thParty\mvrCommon\CLAUDE.md, docs\units.md and docs\consuming.md.
 6. Unit search path, relative to each .dproj (DCC_UnitSearchPath of the base configuration), and in any build
    script that calls dcc directly (-U):
@@ -96,7 +96,7 @@ rules of my projects. Work autonomously; follow this project's own CLAUDE.md for
 8. Build every project (.dproj) and run the tests, the way this project's CLAUDE.md says. Do not start server
    exes from a tool if CLAUDE.md forbids it. There must be no new warnings or hints. A locked output exe (the
    app is running) is not a failure of this change: say so instead of stopping the app.
-9. Commit (only the files of this change: .gitmodules, the submodule, CLAUDE.md, the skill, the .dproj files,
+9. Commit (only the files of this change: .gitmodules, the submodule, CLAUDE.md, the skills, the .dproj files,
    build scripts and docs you changed) with "Fixes #<issue>", in English, following this project's commit rules.
    Push only if this project's rules allow it and the branch has no other unpushed commits that are not yours;
    otherwise tell me.

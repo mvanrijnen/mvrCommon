@@ -55,4 +55,9 @@ consuming project when it moves its submodule past it.
   unit adds its search path and credits it (#40).
 - `mvr.Core.Config`: an integer property needs an unquoted YAML integer; `"8470"` is text, as in JSON (#41).
 - `mvr.Core.Config`: secrets from a secrets file. `${name}` in a string value is replaced by the secret from `secrets.txt` next to the config, or from the file named by the top-level key `secrets:`; `LoadDocument`, `ReadSecretsFile`. `ParseFile` and `ConvertJsonFile` leave placeholders alone (#42).
+- Signed releases from the start: the project template gets `Tools/make-release.ps1` (signs the exe with
+  `sign-certumcloud.ps1`, portable zip, version.json, SHA256SUMS, `-Publish`) and an MIT LICENSE; the signing rule
+  is in the template CLAUDE.md, the consumer section and docs/conventions.md; a `signed-release` Claude Code skill
+  (preconditions, SimplySign, build, verify every file, publish only on request), installed by setup-consumer.ps1,
+  which now copies every skill in templates/claude/skills (#44).
 - DUnitX tests (125) and `build.cmd` (Win64, Win32, Linux64 compile check).

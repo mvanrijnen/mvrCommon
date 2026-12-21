@@ -54,7 +54,7 @@ never from git. Without one nothing is signed and the build still works.
 
 ## setup-consumer.ps1
 
-Connects a project to mvrCommon (submodule on `stable`, `mvrcommon` skill, CLAUDE.md section); safe to re-run.
+Connects a project to mvrCommon (submodule on `stable`, the `mvrcommon` and `signed-release` skills, CLAUDE.md section); safe to re-run.
 See [consuming.md](consuming.md).
 
 ## new-project.ps1

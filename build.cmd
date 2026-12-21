@@ -9,7 +9,7 @@ REM 1. tests\mvrCommonTests.dpr for Win64 and Win32 (uses every unit; DUnitX shi
 REM 2. Every src\core unit for Linux64 (compile only, no link: the core must stay cross-platform for IPTVGateway).
 REM 3. Template check: tools\new-project.ps1 generates templates\vcl-app in %TEMP%\mvrCommon-template\TplCheck (linked
 REM    to this working copy, no submodule), whose build.cmd builds app and tests with MSBuild without warnings or
-REM    hints and runs the tests; then its Tools\i18n.cmd check.
+REM    hints and runs the tests; then its Tools\i18n.cmd check and a parse check of its Tools\make-release.ps1.
 REM
 REM Toolchain from the central {CONFIG_ROOT}\build_d13.ini (CONFIG_ROOT default D:\Data, override with
 REM DELPHI_BUILD_CONFIG_PATH), like the build.cmd of every project on this machine.
@@ -71,6 +71,9 @@ if errorlevel 1 goto :template_new_failed
 call "%TPL_DIR%\build.cmd"
 if errorlevel 1 goto :template_failed
 call "%TPL_DIR%\Tools\i18n.cmd" check
+if errorlevel 1 goto :template_failed
+REM The release script is not run (it would sign with the real certificate); it must parse.
+powershell -NoProfile -Command "$e = $null; [void][Management.Automation.Language.Parser]::ParseFile('%TPL_DIR%\Tools\make-release.ps1', [ref]$null, [ref]$e); if ($e) { $e | ForEach-Object { $_.ToString() }; exit 1 }"
 if errorlevel 1 goto :template_failed
 
 :done

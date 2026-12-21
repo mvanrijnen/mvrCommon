@@ -23,7 +23,7 @@ rules of my projects. Work autonomously; follow this project's own CLAUDE.md for
      git submodule add -b stable https://github.com/mvanrijnen/mvrCommon.git <code root>/3thParty/mvrCommon
      powershell -File <code root>\3thParty\mvrCommon\tools\setup-consumer.ps1 -ProjectDir . -SubPath <code root>/3thParty/mvrCommon
    (leave -SubPath out when the code root is the repository root). This adds the mvrCommon section to CLAUDE.md
-   and the skill .claude\skills\mvrcommon\SKILL.md.
+   and the skills .claude\skills\mvrcommon and .claude\skills\signed-release.
 5. Read 3thParty\mvrCommon\CLAUDE.md, docs\units.md and docs\consuming.md.
 6. Unit search path, relative to each .dproj (DCC_UnitSearchPath of the base configuration), and in any build
    script that calls dcc directly (-U):
@@ -36,7 +36,7 @@ rules of my projects. Work autonomously; follow this project's own CLAUDE.md for
 8. Build every project (.dproj) and run the tests, the way this project's CLAUDE.md says. Do not start server
    exes from a tool if CLAUDE.md forbids it. There must be no new warnings or hints. A locked output exe (the
    app is running) is not a failure of this change: say so instead of stopping the app.
-9. Commit (only the files of this change: .gitmodules, the submodule, CLAUDE.md, the skill, the .dproj files,
+9. Commit (only the files of this change: .gitmodules, the submodule, CLAUDE.md, the skills, the .dproj files,
    build scripts and docs you changed) with "Fixes #<issue>", in English, following this project's commit rules.
    Push only if this project's rules allow it and the branch has no other unpushed commits that are not yours;
    otherwise tell me.

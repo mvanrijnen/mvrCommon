@@ -43,6 +43,12 @@ released and maintained. A project's own `CLAUDE.md` may add to them.
   totals daily on the orphan branch `stats` (`downloads.csv`).
 - When test-running a build, switch the update check off in its settings, or the check counts as a real user.
 - Release notes list the resolved issues (`Get-ResolvedIssuesMarkdown` in `tools\Release.psm1`).
+- Every published Windows binary is signed (Authenticode, SHA-256, RFC 3161 timestamp) with `tools\sign-certumcloud.ps1`:
+  the exe before it is packed, the setup.exe and its uninstaller through Inno Setup's `SignTool`
+  (`SignedUninstaller=yes`), the MSI after `wix build`. The SHA-256 sums are of the signed files and the notes say
+  the files are signed. One certificate (Certum open source, SimplySign) serves every project; its thumbprint lives
+  outside git (`MVR_SIGN_THUMBPRINT` or `%APPDATA%\mvrCommon\signing.json`). Without it nothing is signed and the
+  release still builds. Never publish the bare exe.
 
 ## Runtime
 
