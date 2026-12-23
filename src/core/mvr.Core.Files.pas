@@ -7,9 +7,13 @@ unit mvr.Core.Files;
   (Trading.Risk, Backtest.Download); data folders in RDCManagerX (APPDATA/LOCALAPPDATA + app name, repeated in six
   units), IPTVGateway (ProgramData for the service) and CoinTrader (DefaultDataDir, seeding a sample config).
 
-  Atomic write: the text goes to <file>.tmp, is flushed, and replaces the target in one rename (MoveFileEx with
+  Atomic write: the text goes to <file>.part, is flushed, and replaces the target in one rename (MoveFileEx with
   REPLACE_EXISTING | WRITE_THROUGH on Windows, rename() on POSIX). A reader always sees either the old or the new
-  file, never half of one. RecoverInterruptedSave picks up a .tmp left by a crash between write and rename. }
+  file, never half of one. A .part left by a crash may be incomplete and is never used. Before 2026-12-23 the name was
+  <file>.tmp, and some older apps deleted the target before the rename; RecoverInterruptedSave still takes over
+  such a .tmp. On POSIX the new file and the .bak get the access rights (mode) of the file they come from, before
+  anything is written to them; on Windows it gets those of its folder (see mvr.Win.FolderSecurity for a
+  folder with secrets). }
 
 interface
 
@@ -31,8 +35,9 @@ type
     class function ReadText(const AFileName: string): string; static;
     /// <summary>Reads a UTF-8 text file; False (and AText empty) when it does not exist.</summary>
     class function TryReadText(const AFileName: string; out AText: string): Boolean; static;
-    /// <summary>When only &lt;file&gt;.tmp exists (a crash after the write, before the rename), makes it the file.
-    /// When both exist the .tmp is an unfinished write and is deleted. True when the .tmp was taken over.</summary>
+    /// <summary>Cleans up after a crash during a save. A &lt;file&gt;.part may be incomplete and is deleted. When only
+    /// &lt;file&gt;.tmp exists (left by an older version), it becomes the file; next to the file it is deleted.
+    /// True when the .tmp was taken over.</summary>
     class function RecoverInterruptedSave(const AFileName: string): Boolean; static;
     /// <summary>Replaces ATarget by ASource in one rename (ASource disappears).</summary>
     class procedure ReplaceFile(const ASource, ATarget: string); static;
@@ -48,7 +53,8 @@ type
     /// <summary>Per-user local data: %LOCALAPPDATA%\AAppName (POSIX: ~/.local/share/AAppName). Caches, logs, extracted DLLs.</summary>
     class function LocalDataDir(const AAppName: string): string; static;
     /// <summary>Machine-wide data for services: %ProgramData%\AAppName (POSIX: /var/lib/AAppName).
-    /// An environment variable AEnvOverride (when given and set) wins, e.g. COINTRADER_DATA.</summary>
+    /// An environment variable AEnvOverride (when given and set) wins, e.g. COINTRADER_DATA. Every local user can read
+    /// a new folder in ProgramData; a service with secrets there calls TFolderSecurity.RestrictToAdmins.</summary>
     class function CommonDataDir(const AAppName: string; const AEnvOverride: string = ''): string; static;
     /// <summary>Copies ASample to ATarget once, when ATarget does not exist yet (first run of a service: seed
     /// ProgramData from a sample next to the exe). True when it copied.</summary>
@@ -59,6 +65,8 @@ implementation
 
 uses
   {$IFDEF POSIX}
+  Posix.SysStat,
+  Posix.SysTypes,
   Posix.Stdio, // inline expansion of RenameFile
   Posix.Unistd, // inline expansion of DeleteFile
   {$ENDIF}
@@ -69,6 +77,7 @@ uses
   System.IOUtils;
 
 const
+  scPartSuffix = '.part';
   {$IFDEF MSWINDOWS}
   scEnvRoaming = 'APPDATA';
   scEnvLocal = 'LOCALAPPDATA';
@@ -79,6 +88,8 @@ const
   scPosixConfig = '.config';
   scPosixLocalShare = '.local/share';
   scPosixVarLib = '/var/lib';
+  cPosixRightsMask = $0FFF; // the permission bits of st_mode
+  cPosixOwnerOnly = S_IRUSR or S_IWUSR;
   {$ENDIF}
 
 function EnsureDir(const APath: string): string;
@@ -112,17 +123,70 @@ begin
   {$ENDIF}
 end;
 
+// Creates (or empties) ANewFile; on POSIX with the access rights of AExisting, when that exists.
+function CreateWithRightsOf(const ANewFile, AExisting: string): TFileStream;
+{$IFDEF POSIX}
+var
+  lMarshaller: TMarshaller;
+  lStat: _stat;
+{$ENDIF}
+begin
+  {$IFDEF POSIX}
+  if stat(lMarshaller.AsAnsi(AExisting, CP_UTF8).ToPointer, lStat) = 0 then
+  begin
+    // An old one may be read-only or open in a reader. The rights are set before the content is written: a private file
+    // must not be readable in between.
+    System.SysUtils.DeleteFile(ANewFile);
+    Result := TFileStream.Create(ANewFile, fmCreate or fmShareExclusive, cPosixOwnerOnly);
+    try
+      if fchmod(Result.Handle, lStat.st_mode and cPosixRightsMask) <> 0 then
+      begin
+        RaiseLastOSError;
+      end;
+    except
+      Result.Free;
+      raise;
+    end;
+    exit;
+  end;
+  {$ENDIF}
+  Result := TFileStream.Create(ANewFile, fmCreate or fmShareExclusive);
+end;
+
+procedure CopyToBackup(const AFileName, ABackup: string);
+{$IFDEF POSIX}
+var
+  lSource: TFileStream;
+  lTarget: TFileStream;
+{$ENDIF}
+begin
+  {$IFDEF POSIX}
+  // TFile.Copy gives the copy the default rights.
+  lTarget := nil;
+  lSource := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    lTarget := CreateWithRightsOf(ABackup, AFileName);
+    lTarget.CopyFrom(lSource, 0);
+  finally
+    lTarget.Free;
+    lSource.Free;
+  end;
+  {$ELSE}
+  TFile.Copy(AFileName, ABackup, True);
+  {$ENDIF}
+end;
+
 class procedure TAtomicFile.WriteBytes(const AFileName: string; const ABytes: TBytes; const AKeepBackup: Boolean);
 var
   lTempFile: string;
   lStream: TFileStream;
 begin
   EnsureFileDir(AFileName);
-  lTempFile := AFileName + scTempSuffix;
+  lTempFile := AFileName + scPartSuffix;
   try
     lStream := nil;
     try
-      lStream := TFileStream.Create(lTempFile, fmCreate or fmShareExclusive);
+      lStream := CreateWithRightsOf(lTempFile, AFileName);
       if Length(ABytes) > 0 then
       begin
         lStream.WriteBuffer(ABytes[0], Length(ABytes));
@@ -135,7 +199,7 @@ begin
     end;
     if AKeepBackup and FileExists(AFileName) then
     begin
-      TFile.Copy(AFileName, AFileName + scBackupSuffix, True);
+      CopyToBackup(AFileName, AFileName + scBackupSuffix);
     end;
     ReplaceFile(lTempFile, AFileName);
   except
@@ -172,6 +236,8 @@ var
   lTempFile: string;
 begin
   Result := False;
+  // Written by WriteBytes, which never finished: the content may be incomplete.
+  System.SysUtils.DeleteFile(AFileName + scPartSuffix);
   lTempFile := AFileName + scTempSuffix;
   if not FileExists(lTempFile) then
     exit;

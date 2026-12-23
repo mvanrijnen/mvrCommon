@@ -125,6 +125,8 @@ type
     [Test]
     procedure ProxyNotationAndPortsDoNotMatter;
     [Test]
+    procedure FullTableLocksOutUntrackedKeys;
+    [Test]
     procedure IPv6IsKeyedBySlash64;
     [Test]
     procedure MappedIPv4IsKeyedAsIPv4;
@@ -512,6 +514,37 @@ begin
       'no port in a bare IPv6 address');
     Assert.IsTrue(lThrottle.IsLocalClient('10.0.0.5', '192.168.1.20:5000'));
     Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8:5000'));
+  finally
+    lThrottle.Free;
+  end;
+end;
+
+procedure TAuthThrottleTests.FullTableLocksOutUntrackedKeys;
+var
+  lThrottle: TAuthThrottle;
+  lRetry: Integer;
+  i: Integer;
+begin
+  lThrottle := NewThrottle(Self, 2);
+  try
+    for i := 1 to 3 do
+    begin
+      lThrottle.RegisterFailure('a');
+      lThrottle.RegisterFailure('b');
+    end;
+    Inc(FNowMs, 60000);
+    lThrottle.RegisterFailure('c');
+    lThrottle.RegisterFailure('d');
+    Assert.IsFalse(lThrottle.IsBlocked('e', lRetry), 'below the maximum');
+    lThrottle.RegisterFailure('e');
+    Assert.IsTrue(lThrottle.IsBlocked('f', lRetry), 'every key outside the table');
+    Assert.AreEqual(120, lRetry);
+    Assert.IsTrue(lThrottle.IsBlocked('a', lRetry));
+    Assert.AreEqual(60, lRetry, 'a tracked key keeps its own lockout');
+    Inc(FNowMs, 120000);
+    Assert.IsFalse(lThrottle.IsBlocked('f', lRetry), 'the lockout ends');
+    lThrottle.Reset;
+    Assert.IsFalse(lThrottle.IsBlocked('a', lRetry));
   finally
     lThrottle.Free;
   end;

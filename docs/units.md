@@ -31,6 +31,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 | `mvr.Win.Http` | `THttpsClient` (WinHTTP, https only, redirect allow-list, size cap, system proxy), `THttpResult`, `TAllowUrlFunc` | WinHTTP code in the update checks of DesktopIconKeeper and RDCManagerX |
 | `mvr.Win.UpdateCheck` | `TWinUpdateCheck.FetchLatestRelease(Repo, UserAgent, out Release, out Error)`: version.json first, API fallback | `TUpdateCheck.FetchLatestRelease`, `RdcFetchLatestRelease` |
 | `mvr.Win.Autostart` | `TAutostart` (`IsEnabled`, `SetEnabled`, `BuildCommand`; per value name, with arguments) | `IconKeeper.Core.Autostart` |
+| `mvr.Win.FolderSecurity` | `TFolderSecurity.RestrictToAdmins(Folder)`: only SYSTEM and Administrators can open a data folder with secrets; a folder with rights of its own is left alone | `RestrictDataFolder` (IPTVGateway) |
 | `mvr.Win.SingleInstance` | `TSingleInstance` (`IsFirst`, `SignalFirst`, `ActivateMessage`) | ad-hoc mutexes |
 | `mvr.Win.StackTrace` | `TStackTrace` (`Install`: exceptions carry their call stack in `E.StackTrace`; `AddressText` = module+$offset for the .map; `ExceptionText(Context, E)` for a log line) | `TRdcLog` (RDCManagerX) |
 | `mvr.Win.Shell` | `TShellHelper` (`OpenHttpsUrl` with safety check, `OpenFile`, `ShowInExplorer`, `DownloadsFolder`, `IsRunningFromDownloads`) | `RdcOpenAuthUrl`, `WarnIfStartedFromDownloads`, ShellExecute calls |

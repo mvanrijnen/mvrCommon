@@ -31,6 +31,7 @@ uses
   mvr.Win.Autostart,
   mvr.Win.ConsoleHost,
   mvr.Win.EventLog,
+  mvr.Win.FolderSecurity,
   mvr.Win.Http,
   mvr.Win.PinnedDll,
   mvr.Win.Shell,

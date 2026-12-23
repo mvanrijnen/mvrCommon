@@ -29,6 +29,10 @@ type
     [Test]
     procedure RecoverDropsTempWhenTargetExists;
     [Test]
+    procedure RecoverNeverUsesAnUnfinishedWrite;
+    [Test]
+    procedure RestrictedFolderIsForAdminsOnly;
+    [Test]
     procedure SeedFileOnlyOnce;
     [Test]
     procedure FileNameWithoutFolder;
@@ -59,6 +63,8 @@ type
     procedure RingKeepsNewestLines;
     [Test]
     procedure RingFiltersAndLimits;
+    [Test]
+    procedure RingGivesAllLinesAfterARestart;
     [Test]
     procedure ClearEmptiesAndDropsBackups;
     [Test]
@@ -94,6 +100,8 @@ type
 implementation
 
 uses
+  Winapi.AccCtrl,
+  Winapi.AclAPI,
   Winapi.Windows,
   System.Classes,
   System.IOUtils,
@@ -104,6 +112,7 @@ uses
   mvr.Core.Log,
   mvr.Core.LogRing,
   mvr.Core.Worker,
+  mvr.Win.FolderSecurity,
   mvr.Win.Http,
   mvr.Win.SingleInstance,
   mvr.Win.StackTrace,
@@ -186,6 +195,93 @@ begin
   Assert.IsFalse(TAtomicFile.RecoverInterruptedSave(lFile));
   Assert.AreEqual('complete', TAtomicFile.ReadText(lFile));
   Assert.IsFalse(FileExists(lFile + TAtomicFile.scTempSuffix));
+end;
+
+procedure TFilesTests.RecoverNeverUsesAnUnfinishedWrite;
+var
+  lFile: string;
+  lLock: TFileStream;
+begin
+  lFile := TPath.Combine(FDir, 'e.txt');
+  // The name WriteText uses for its unfinished file: with that one locked it cannot write.
+  lLock := TFileStream.Create(lFile + '.part', fmCreate or fmShareExclusive);
+  try
+    Assert.WillRaise(
+      procedure
+      begin
+        TAtomicFile.WriteText(lFile, 'x');
+      end, EFCreateError);
+  finally
+    lLock.Free;
+  end;
+  TFile.WriteAllText(lFile + '.part', 'half');
+  Assert.IsFalse(TAtomicFile.RecoverInterruptedSave(lFile));
+  Assert.IsFalse(FileExists(lFile));
+  Assert.IsFalse(FileExists(lFile + '.part'));
+end;
+
+function ConvertSecurityDescriptorToStringSecurityDescriptorW(ADescriptor: PSecurityDescriptor; ARevision: DWORD;
+  AInformation: SECURITY_INFORMATION; var AText: PWideChar; ALength: PDWORD): BOOL; stdcall; external 'advapi32.dll';
+
+function ConvertStringSecurityDescriptorToSecurityDescriptorW(AText: PWideChar; ARevision: DWORD;
+  var ADescriptor: PSecurityDescriptor; ASize: PDWORD): BOOL; stdcall; external 'advapi32.dll';
+
+// The access list of a file or folder as SDDL text.
+function AccessText(const AName: string): string;
+var
+  lDescriptor: PSecurityDescriptor;
+  lDacl: PACL;
+  lText: PWideChar;
+begin
+  Assert.AreEqual(DWORD(0), GetNamedSecurityInfo(PChar(AName), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nil, nil,
+    @lDacl, nil, @lDescriptor), AName);
+  try
+    Assert.IsTrue(ConvertSecurityDescriptorToStringSecurityDescriptorW(lDescriptor, 1, DACL_SECURITY_INFORMATION, lText,
+      nil));
+    Result := lText;
+    LocalFree(HLOCAL(lText));
+  finally
+    LocalFree(HLOCAL(lDescriptor));
+  end;
+end;
+
+// Opens a closed test folder again, so that a test run without administrator rights can delete it.
+procedure ReopenFolder(const AFolder: string);
+const
+  cUnprotectedDacl = DWORD($20000000);
+var
+  lDescriptor: PSecurityDescriptor;
+  lDacl: PACL;
+  lIsPresent: BOOL;
+  lIsDefaulted: BOOL;
+begin
+  if ConvertStringSecurityDescriptorToSecurityDescriptorW('D:(A;OICI;FA;;;WD)', 1, lDescriptor, nil) then
+  begin
+    GetSecurityDescriptorDacl(lDescriptor, lIsPresent, lDacl, lIsDefaulted);
+    SetNamedSecurityInfo(PChar(AFolder), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION or cUnprotectedDacl, nil, nil, lDacl,
+      nil);
+    LocalFree(HLOCAL(lDescriptor));
+  end;
+end;
+
+procedure TFilesTests.RestrictedFolderIsForAdminsOnly;
+var
+  lFolder: string;
+  lAccess: string;
+begin
+  lFolder := TPath.Combine(FDir, 'closed');
+  try
+    Assert.IsTrue(TFolderSecurity.RestrictToAdmins(lFolder), 'a new folder');
+    lAccess := AccessText(lFolder);
+    Assert.IsTrue(lAccess.StartsWith('D:P'), 'not inherited: ' + lAccess);
+    Assert.AreEqual(2, Integer(Length(lAccess.Split(['(']))) - 1, lAccess);
+    Assert.Contains(lAccess, '(A;OICI;FA;;;SY)');
+    Assert.Contains(lAccess, '(A;OICI;FA;;;BA)');
+    Assert.IsFalse(TFolderSecurity.RestrictToAdmins(lFolder), 'rights of its own stay');
+    Assert.AreEqual(lAccess, AccessText(lFolder));
+  finally
+    ReopenFolder(lFolder);
+  end;
 end;
 
 procedure TFilesTests.SeedFileOnlyOnce;
@@ -463,6 +559,23 @@ begin
     lLines := lRing.Since(0, TLogLevel.Debug, 2);
     Assert.AreEqual(2, Integer(Length(lLines)));
     Assert.AreEqual('c', lLines[0].Text, 'AMax keeps the newest lines');
+  finally
+    lRing.Free;
+  end;
+end;
+
+procedure TLogTests.RingGivesAllLinesAfterARestart;
+var
+  lRing: TLogRing;
+begin
+  lRing := TLogRing.Create(5);
+  try
+    Assert.AreEqual(0, Integer(Length(lRing.Since(500))), 'nothing logged yet');
+    lRing.Add(TLogLevel.Info, 'a');
+    lRing.Add(TLogLevel.Info, 'b');
+    Assert.AreEqual(2, Integer(Length(lRing.Since(500))), 'a number from before the restart');
+    Assert.AreEqual(2, Integer(Length(lRing.Since(3))));
+    Assert.AreEqual(0, Integer(Length(lRing.Since(2))), 'up to date');
   finally
     lRing.Free;
   end;

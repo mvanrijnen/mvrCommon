@@ -9,7 +9,9 @@ unit mvr.Core.AuthThrottle;
   - Times come from a monotonic clock (mvr.Core.Time.MonotonicMs, injectable for tests), so a DST switch or a
     clock change cannot stretch or shorten a lockout.
   - The table is capped (MaxEntries): stale entries go first, then counting entries (oldest window first);
-    blocked keys are never dropped, so a flood of fresh addresses cannot lift a lockout.
+    blocked keys are never dropped, so a flood of fresh addresses cannot lift a lockout. When the table holds only
+    blocked keys, the failures of all other keys share one counter: after MaxFailures of them every key outside the
+    table is locked out for the lockout time, which can hit a normal user during such an attack.
   - X-Forwarded-For is only believed from TrustedProxies, walked right to left (each proxy appends the address it
     saw; the left part can be forged by the client). A port behind a hop is dropped, and an IPv4-mapped IPv6
     address (::ffff:a.b.c.d, a dual-stack socket) is the same proxy as its IPv4 address.
@@ -39,12 +41,14 @@ type
   private
     FLock: TCriticalSection;
     FEntries: TDictionary<string, TEntry>;
+    FUntracked: TEntry; // the shared counter of the keys that do not fit in the table
     FTrustedProxies: TArray<string>;
     FMaxFailures: Integer;
     FWindowMs: UInt64;
     FLockoutMs: UInt64;
     FMaxEntries: Integer;
     FClock: TMonotonicClock;
+    procedure CountFailure(var AEntry: TEntry; const ANowMs: UInt64);
     function MakeRoomLocked(const ANowMs: UInt64): Boolean;
     function GetTrustedProxies: TArray<string>;
     procedure SetTrustedProxies(const AValue: TArray<string>);
@@ -287,7 +291,7 @@ begin
         Inc(i);
       end;
     end;
-    // 3) Full of blocked keys: the new key is not tracked.
+    // 3) Full of blocked keys: the new key shares the counter for untracked keys.
     Result := FEntries.Count < FMaxEntries;
   finally
     FreeAndNil(lFree);
@@ -304,13 +308,35 @@ begin
   lNowMs := FClock;
   FLock.Acquire;
   try
-    Result := FEntries.TryGetValue(AKey, lEntry) and (lEntry.BlockedUntilMs > lNowMs);
+    if not FEntries.TryGetValue(AKey, lEntry) then
+    begin
+      lEntry := FUntracked;
+    end;
+    Result := lEntry.BlockedUntilMs > lNowMs;
     if Result then
     begin
       ARetryAfterSec := Max(1, Integer((lEntry.BlockedUntilMs - lNowMs + cMsPerSec - 1) div cMsPerSec));
     end;
   finally
     FLock.Release;
+  end;
+end;
+
+procedure TAuthThrottle.CountFailure(var AEntry: TEntry; const ANowMs: UInt64);
+begin
+  if AEntry.WindowStartMs + FWindowMs < ANowMs then
+  begin
+    AEntry.Failures := 0;
+    AEntry.WindowStartMs := ANowMs;
+    AEntry.BlockedUntilMs := 0;
+  end;
+  Inc(AEntry.Failures);
+  if AEntry.Failures >= FMaxFailures then
+  begin
+    AEntry.BlockedUntilMs := ANowMs + FLockoutMs;
+    // A new window starts after the lockout.
+    AEntry.Failures := 0;
+    AEntry.WindowStartMs := AEntry.BlockedUntilMs;
   end;
 end;
 
@@ -322,22 +348,17 @@ begin
   lNowMs := FClock;
   FLock.Acquire;
   try
-    if not FEntries.ContainsKey(AKey) and not MakeRoomLocked(lNowMs) then
-      exit;
-    if not FEntries.TryGetValue(AKey, lEntry) or (lEntry.WindowStartMs + FWindowMs < lNowMs) then
+    if not FEntries.TryGetValue(AKey, lEntry) then
     begin
-      lEntry.Failures := 0;
+      if not MakeRoomLocked(lNowMs) then
+      begin
+        CountFailure(FUntracked, lNowMs);
+        exit;
+      end;
+      lEntry := Default(TEntry);
       lEntry.WindowStartMs := lNowMs;
-      lEntry.BlockedUntilMs := 0;
     end;
-    Inc(lEntry.Failures);
-    if lEntry.Failures >= FMaxFailures then
-    begin
-      lEntry.BlockedUntilMs := lNowMs + FLockoutMs;
-      // A new window starts after the lockout.
-      lEntry.Failures := 0;
-      lEntry.WindowStartMs := lEntry.BlockedUntilMs;
-    end;
+    CountFailure(lEntry, lNowMs);
     FEntries.AddOrSetValue(AKey, lEntry);
   finally
     FLock.Release;
@@ -461,6 +482,7 @@ begin
   FLock.Acquire;
   try
     FEntries.Clear;
+    FUntracked := Default(TEntry);
   finally
     FLock.Release;
   end;

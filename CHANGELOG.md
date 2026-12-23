@@ -85,4 +85,12 @@ consuming project when it moves its submodule past it.
 - `TCrypto.Pbkdf2Sha256` raises `ECryptoError` for fewer than 1 iteration; it silently used 1 (#63). A consumer that
   stores the number per user gets this error for a stored 0.
 - `NextVersion.ps1`: accented letters and other Latin-1 characters stay intact in the version resource (#64).
-- DUnitX tests (143) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- New unit `mvr.Win.FolderSecurity`: `TFolderSecurity.RestrictToAdmins` closes a data folder in ProgramData for normal
+  users; a service calls it at its start (#59).
+- `TAtomicFile` on POSIX: a saved file and its `.bak` keep the access rights; 0600 usually became 0644 (#59).
+- `TAuthThrottle`: when the table is full of blocked keys, the other keys share one counter and can be locked out; they
+  had unlimited attempts (#60).
+- `TAtomicFile` writes to `<file>.part` instead of `<file>.tmp`; `RecoverInterruptedSave` never uses that possibly
+  incomplete file and still takes over a `.tmp` of an older version (#61).
+- `TLogRing.Since` gives all lines for a number from before a restart (#62).
+- DUnitX tests (147) and `build.cmd` (Win64, Win32, Linux64 compile check).

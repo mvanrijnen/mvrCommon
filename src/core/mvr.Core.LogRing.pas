@@ -6,7 +6,10 @@ unit mvr.Core.LogRing;
   Origin: IPTVGateway (TLogRing in IPTV.App.Context) and CoinTrader (the "Recent" buffer of CoinTrader.Core.Log).
 
   Typical use: TLogger.OnLine := procedure(const ALevel: TLogLevel; const ALine: string) begin
-  lRing.Add(ALevel, ALine); end; and a REST endpoint or a VCL timer calls Since(lLastSeq). }
+  lRing.Add(ALevel, ALine); end; and a REST endpoint or a VCL timer calls Since(lLastSeq).
+
+  The numbers start at 1 again after a restart. Since then gives all lines to a client that still asks with a higher
+  number, so the client must take over the Seq of the last line it got, also when that is lower than its own. }
 
 interface
 
@@ -44,7 +47,8 @@ type
     destructor Destroy; override;
     /// <summary>Adds a line; the oldest drops out when the ring is full.</summary>
     procedure Add(const ALevel: TLogLevel; const AText: string);
-    /// <summary>All kept lines with Seq &gt; ASinceSeq and Level &gt;= AMinLevel, oldest first, at most AMax (0 = all).</summary>
+    /// <summary>All kept lines with Seq &gt; ASinceSeq and Level &gt;= AMinLevel, oldest first, at most AMax (0 = all).
+    /// All kept lines when ASinceSeq is above LastSeq: it is from before a restart.</summary>
     function Since(const ASinceSeq: Int64; const AMinLevel: TLogLevel = TLogLevel.Debug; const AMax: Integer = 0): TArray<TLogRingLine>;
     /// <summary>Sequence number of the newest line (0 = none yet).</summary>
     function LastSeq: Int64;
@@ -96,6 +100,7 @@ end;
 
 function TLogRing.Since(const ASinceSeq: Int64; const AMinLevel: TLogLevel; const AMax: Integer): TArray<TLogRingLine>;
 var
+  lSinceSeq: Int64;
   lFirstSeq: Int64;
   lSeq: Int64;
   lLine: TLogRingLine;
@@ -104,7 +109,12 @@ begin
   Result := nil;
   FLock.Enter;
   try
-    lFirstSeq := Max(FNextSeq - FCount, ASinceSeq + 1);
+    lSinceSeq := ASinceSeq;
+    if lSinceSeq >= FNextSeq then
+    begin
+      lSinceSeq := 0;
+    end;
+    lFirstSeq := Max(FNextSeq - FCount, lSinceSeq + 1);
     SetLength(Result, Max(0, FNextSeq - lFirstSeq));
     lCount := 0;
     lSeq := lFirstSeq;
