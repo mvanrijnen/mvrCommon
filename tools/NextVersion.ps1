@@ -21,6 +21,8 @@
 #   counter is kept in BuildNumber.json in the project folder (git-ignored, per machine). Windows version fields are
 #   16 bits: max 65535.
 # - The generated .rc and BuildNumber.json are git-ignored.
+# - Texts may hold the characters of Latin-1 (accented letters, the copyright sign); brcc32 cannot read others, those
+#   become a similar character or a question mark.
 # - Writes the version to stdout (the last line) so a build cmd can show it.
 #
 # Origin: DesktopIconKeeper and RDCManagerX (tools\NextVersion.ps1).
@@ -108,5 +110,7 @@ FILESUBTYPE 0x0
   }
 }
 "@
-Set-Content -Path $rcFile -Value $rc -Encoding ASCII
+# Latin-1: brcc32 widens every byte to the character with that number, so 0x80..0x9F of code page 1252 would go wrong.
+$rcPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($rcFile)
+[IO.File]::WriteAllText($rcPath, $rc + "`r`n", [Text.Encoding]::GetEncoding(28591))
 "$($config.name) version $version"

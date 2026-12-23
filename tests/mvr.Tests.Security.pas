@@ -17,6 +17,8 @@ type
     [Test]
     procedure Pbkdf2LongerKeySpansBlocks;
     [Test]
+    procedure Pbkdf2NeedsAtLeastOneIteration;
+    [Test]
     procedure RandomBytesDiffer;
     [Test]
     procedure Sha256OfAbc;
@@ -238,6 +240,20 @@ begin
     + '49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783', TCrypto.ToHex(lKey));
 end;
 
+procedure TCryptoTests.Pbkdf2NeedsAtLeastOneIteration;
+begin
+  Assert.WillRaise(
+    procedure
+    begin
+      TCrypto.Pbkdf2Sha256('password', nil, 0);
+    end, ECryptoError);
+  Assert.WillRaise(
+    procedure
+    begin
+      TCrypto.Pbkdf2Sha256('password', nil, -1);
+    end, ECryptoError);
+end;
+
 procedure TCryptoTests.RandomBytesDiffer;
 var
   lFirst: TBytes;
@@ -304,7 +320,8 @@ begin
   Assert.IsTrue(TUrl.IsHostOrSubdomain('https://objects.githubusercontent.com/x', 'githubusercontent.com'));
   Assert.IsTrue(TUrl.IsHostOrSubdomain('https://GitHub.com/x', 'github.com'));
   Assert.IsFalse(TUrl.IsHostOrSubdomain('https://evilgithub.com/x', 'github.com'));
-  Assert.IsFalse(TUrl.IsHostOrSubdomain('https://evil.example\@github.com/', 'github.com'), 'a backslash ends the host');
+  Assert.IsFalse(TUrl.IsHostOrSubdomain('https://evil.example\@github.com/', 'github.com'),
+    'a backslash ends the host');
   Assert.IsFalse(TUrl.IsHostOrSubdomain('evil.example/?u=https://github.com/x', 'github.com'), 'a URL in the query');
 end;
 
@@ -491,7 +508,8 @@ begin
     Assert.AreEqual('8.8.8.8', lThrottle.ClientAddress('10.0.0.5', '8.8.8.8:51234, 10.0.0.5:80'), 'ports are dropped');
     Assert.AreEqual(lThrottle.ClientKey('login', '10.0.0.5', '[2001:db8:1:2::5]:1000'),
       lThrottle.ClientKey('login', '10.0.0.5', '2001:db8:1:2::5'));
-    Assert.AreEqual('2001:db8::7', lThrottle.ClientAddress('10.0.0.5', '2001:db8::7'), 'no port in a bare IPv6 address');
+    Assert.AreEqual('2001:db8::7', lThrottle.ClientAddress('10.0.0.5', '2001:db8::7'),
+      'no port in a bare IPv6 address');
     Assert.IsTrue(lThrottle.IsLocalClient('10.0.0.5', '192.168.1.20:5000'));
     Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8:5000'));
   finally

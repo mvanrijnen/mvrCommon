@@ -13,6 +13,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File 3thParty\mvrCommon\tools\Nex
 Settings in the project's `version.config.json` (see `templates\version.config.json` and the script header):
 `name`, `description`, `company`, `copyright`, `scheme` (`date` = yyyy.mm.dd.xxx, `plain` = major.minor.patch.xxx
 with `baseVersion`), `counter` (`continuous` or `daily`), `fileType` (`app`/`dll`), `rcFile`, `language`.
+The texts may hold Latin-1 characters (accented letters, the copyright sign); `brcc32` cannot read others.
 `-NoIncrement` regenerates the .rc without counting a build. `Version.targets` runs it in IDE and MSBuild builds
 before the resource compiler (not in the IDE's background compile).
 

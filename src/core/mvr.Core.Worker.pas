@@ -71,7 +71,8 @@ type
     /// <summary>Signals stop and waits for the thread to end, at most ATimeoutMs (INFINITE = no limit). True when it ended.</summary>
     function StopAndWait(const ATimeoutMs: Cardinal = INFINITE): Boolean;
     /// <summary>Waits until Startup finished (successfully or not). True when it succeeded
-    /// within ATimeoutMs and the worker has not failed since; a worker that is already done counts as started.</summary>
+    /// within ATimeoutMs and the worker has not failed since; a worker that is already done counts as
+    /// started.</summary>
     function WaitStartDone(const ATimeoutMs: Cardinal): Boolean;
     /// <summary>Current state.</summary>
     property State: TWorkerState read GetState;

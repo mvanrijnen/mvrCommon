@@ -96,7 +96,9 @@ begin
       begin
         // After DoShutDown an empty queue still gives wrSignaled, with an empty item; a queued line is never empty.
         if GQueue.ShutDown and (lLine = '') then
+        begin
           break;
+        end;
         Writeln(lLine);
         Flush(Output);
       end;

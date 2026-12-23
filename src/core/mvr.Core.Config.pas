@@ -439,7 +439,8 @@ end;
 function IsUInt64Type(const AType: TRttiType): Boolean;
 begin
   // Its limits come as Int64: 0 and -1.
-  Result := (AType is TRttiInt64Type) and (TRttiInt64Type(AType).MinValue = 0) and (TRttiInt64Type(AType).MaxValue = -1);
+  Result := (AType is TRttiInt64Type) and (TRttiInt64Type(AType).MinValue = 0)
+    and (TRttiInt64Type(AType).MaxValue = -1);
 end;
 
 function ReadScalar(const ANode: IYAMLValue; const AType: TRttiType; const APath: string): TValue;
@@ -900,7 +901,9 @@ begin
         begin
           Result := FloatToStrF(lDouble, ffGeneral, i, 0, TFormatSettings.Invariant);
           if TryStrToFloat(Result, lDoubleBack, TFormatSettings.Invariant) and (lDoubleBack = lDouble) then
+          begin
             break;
+          end;
         end;
       end;
   else

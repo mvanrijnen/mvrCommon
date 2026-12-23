@@ -148,9 +148,13 @@ var
 begin
   Result := TUrl.StripBrackets(AAddress);
   if not TUrl.TryParseIPv6(Result, lWords) then
+  begin
     exit;
+  end;
   if TUrl.TryMappedIPv4(lWords, lOctets) then
+  begin
     exit(Format('%d.%d.%d.%d', [lOctets[0], lOctets[1], lOctets[2], lOctets[3]]));
+  end;
   Result := '';
   for lWord in lWords do
   begin
@@ -441,7 +445,9 @@ begin
   for lHop in AForwardedFor.Split([scForwardedSeparator]) do
   begin
     if (lHop.Trim <> '') and not TUrl.IsPrivateAddress(WithoutPort(lHop.Trim)) then
+    begin
       exit(False);
+    end;
   end;
 end;
 

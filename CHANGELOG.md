@@ -82,4 +82,7 @@ consuming project when it moves its submodule past it.
 - `TSingleInstance`: a first instance that runs as administrator is recognised (#56).
 - `TBackoff`: its own random seed, and the jitter stays below the maximum (#57).
 - `TUrl.Host` and `TUpdateCheck.IsAllowedDownloadUrl`: a query, fragment or backslash cannot fake the host (#58).
-- DUnitX tests (142) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `TCrypto.Pbkdf2Sha256` raises `ECryptoError` for fewer than 1 iteration; it silently used 1 (#63). A consumer that
+  stores the number per user gets this error for a stored 0.
+- `NextVersion.ps1`: accented letters and other Latin-1 characters stay intact in the version resource (#64).
+- DUnitX tests (143) and `build.cmd` (Win64, Win32, Linux64 compile check).

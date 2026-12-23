@@ -7,7 +7,8 @@ REM   build.cmd nolinux notemplate    both
 REM
 REM 1. tests\mvrCommonTests.dpr for Win64 and Win32 (uses every unit; DUnitX ships with RAD Studio) and runs both.
 REM 2. Every src\core unit for Linux64 (compile only, no link: the core must stay cross-platform for IPTVGateway).
-REM 3. tests\promote-stable.test.ps1: tools\promote-stable.ps1 against scratch repositories in %TEMP%.
+REM 3. tests\promote-stable.test.ps1: tools\promote-stable.ps1 against scratch repositories in %TEMP%, and
+REM    tests\next-version.test.ps1: the texts in the version resource of tools\NextVersion.ps1.
 REM 4. Template check: tools\new-project.ps1 generates templates\vcl-app in %TEMP%\mvrCommon-template\TplCheck (linked
 REM    to this working copy, no submodule), whose build.cmd builds app and tests with MSBuild without warnings or
 REM    hints and runs the tests; then its Tools\i18n.cmd check and a parse check of its Tools\make-release.ps1.
@@ -47,6 +48,10 @@ if not "%FAILED%"=="0" goto :failed
 
 echo === Test tools\promote-stable.ps1 ===
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tests\promote-stable.test.ps1"
+if errorlevel 1 goto :failed
+
+echo === Test tools\NextVersion.ps1 ===
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tests\next-version.test.ps1" -BdsBin "%BDSBIN%"
 if errorlevel 1 goto :failed
 
 if "%SKIP_LINUX%"=="1" goto :template

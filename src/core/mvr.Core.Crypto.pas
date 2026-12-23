@@ -8,7 +8,8 @@ unit mvr.Core.Crypto;
   (TRdcCrypto.RandomBytes/DeriveKey, WipeBytes, WipeString).
 
   - SecureRandomBytes raises ECryptoError when the system generator fails; it never falls back to Random.
-  - Pbkdf2Sha256 is RFC 8018 PBKDF2 with HMAC-SHA256 (THashSHA2.GetHMACAsBytes).
+  - Pbkdf2Sha256 is RFC 8018 PBKDF2 with HMAC-SHA256 (THashSHA2.GetHMACAsBytes). It raises ECryptoError for fewer than
+    1 iteration: a wrong setting must not give a weak key.
   - IsSameBytes/IsSameText compare in constant time (for passwords, tokens, MACs).
   - Bcrypt.dll is imported "delayed": a static import would let the loader pick up a planted DLL next to the exe
     before mvr.Win.DllSearch restricts the search path. }
@@ -29,7 +30,8 @@ type
     class function SecureRandomBytes(const ACount: Integer): TBytes; static;
     /// <summary>ACount secure random bytes as lower-case hex (2 * ACount characters).</summary>
     class function SecureRandomHex(const ACount: Integer): string; static;
-    /// <summary>PBKDF2-HMAC-SHA256 of APassword (UTF-8) with ASalt; AKeyLength bytes.</summary>
+    /// <summary>PBKDF2-HMAC-SHA256 of APassword (UTF-8) with ASalt; AKeyLength bytes. Raises ECryptoError when
+    /// AIterations is below 1.</summary>
     class function Pbkdf2Sha256(const APassword: string; const ASalt: TBytes; const AIterations: Integer;
       const AKeyLength: Integer = 32): TBytes; static;
     /// <summary>SHA-256 of ABytes as lower-case hex.</summary>
@@ -62,6 +64,7 @@ uses
 
 resourcestring
   rsRandomFailed = 'De systeemgenerator voor willekeurige getallen faalde (%s).';
+  rsInvalidIterations = 'Ongeldig aantal PBKDF2-iteraties: %d (minimaal 1).';
 
 const
   cHmacSha256Length = 32;
@@ -143,6 +146,10 @@ var
   i: Integer;
   j: Integer;
 begin
+  if AIterations < 1 then
+  begin
+    raise ECryptoError.CreateFmt(_(rsInvalidIterations), [AIterations]);
+  end;
   SetLength(Result, AKeyLength);
   lPassword := TEncoding.UTF8.GetBytes(APassword);
   try

@@ -85,6 +85,10 @@ msgstr "unknown key"
 msgid "onbekende waarde \"%s\" (mogelijk: %s)"
 msgstr "unknown value \"%s\" (possible: %s)"
 
+#: mvr.Core.Crypto
+msgid "Ongeldig aantal PBKDF2-iteraties: %d (minimaal 1)."
+msgstr "Invalid number of PBKDF2 iterations: %d (at least 1)."
+
 #: mvr.Core.Config
 msgid "ongeldige waarde \"%s\" (verwacht: %s)"
 msgstr "invalid value \"%s\" (expected: %s)"

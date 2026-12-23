@@ -88,7 +88,8 @@ type
     property BackupCount: Integer read FBackupCount write FBackupCount;
     /// <summary>Timestamps in UTC (services) instead of local time (desktop apps).</summary>
     property UseUtc: Boolean read FUseUtc write FUseUtc;
-    /// <summary>Optional: for every line, after the attempt to write it, inside the lock and on the logging thread.</summary>
+    /// <summary>Optional: for every line, after the attempt to write it, inside the lock and on the logging
+    /// thread.</summary>
     property OnLine: TLogLineEvent read FOnLine write FOnLine;
   end;
 
@@ -170,7 +171,9 @@ begin
   // A pending file that is there already is from an interrupted rotation: finish that one.
   lPending := GetBackupName(cPendingIndex);
   if not FileExists(lPending) and not RenameFile(FFileName, lPending) then
+  begin
     exit;
+  end;
   System.SysUtils.DeleteFile(GetBackupName(Max(FBackupCount, 1)));
   for i := Max(FBackupCount, 1) - 1 downto 1 do
   begin
