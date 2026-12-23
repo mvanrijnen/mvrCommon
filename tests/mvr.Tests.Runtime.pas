@@ -46,6 +46,10 @@ type
     [Test]
     procedure RotatesAtMaxSize;
     [Test]
+    procedure RotationKeepsBackupsWhileFileIsHeldOpen;
+    [Test]
+    procedure RotationFinishesAnInterruptedOne;
+    [Test]
     procedure RingKeepsNewestLines;
     [Test]
     procedure RingFiltersAndLimits;
@@ -234,6 +238,67 @@ begin
   Assert.IsTrue(FileExists(TPath.Combine(FDir, 'r.2.log')));
   Assert.IsFalse(FileExists(TPath.Combine(FDir, 'r.3.log')));
   Assert.IsTrue(TFile.GetSize(TPath.Combine(FDir, 'r.log')) < 1200);
+end;
+
+procedure TLogTests.RotationKeepsBackupsWhileFileIsHeldOpen;
+var
+  lLogger: TLogger;
+  lReader: TFileStream;
+  lFile: string;
+  i: Integer;
+begin
+  lFile := TPath.Combine(FDir, 'h.log');
+  TFile.WriteAllText(lFile, StringOfChar('x', 2000));
+  TFile.WriteAllText(TPath.Combine(FDir, 'h.1.log'), 'one');
+  TFile.WriteAllText(TPath.Combine(FDir, 'h.2.log'), 'two');
+  lLogger := TLogger.Create(lFile);
+  try
+    lLogger.MaxSizeBytes := 1000;
+    lLogger.BackupCount := 2;
+    // A Delphi file stream never shares delete access, so the rename of the log file fails while it is open.
+    lReader := TFileStream.Create(lFile, fmOpenRead or fmShareDenyNone);
+    try
+      for i := 1 to 5 do
+      begin
+        lLogger.Info('held %d', [i]);
+      end;
+    finally
+      lReader.Free;
+    end;
+    Assert.AreEqual('one', TFile.ReadAllText(TPath.Combine(FDir, 'h.1.log')));
+    Assert.AreEqual('two', TFile.ReadAllText(TPath.Combine(FDir, 'h.2.log')));
+    Assert.Contains(TFile.ReadAllText(lFile), 'held 5');
+    lLogger.Info('released');
+  finally
+    lLogger.Free;
+  end;
+  Assert.Contains(TFile.ReadAllText(TPath.Combine(FDir, 'h.1.log')), 'held 5');
+  Assert.AreEqual('one', TFile.ReadAllText(TPath.Combine(FDir, 'h.2.log')));
+  Assert.Contains(TFile.ReadAllText(lFile), 'released');
+  Assert.IsFalse(FileExists(TPath.Combine(FDir, 'h.0.log')));
+end;
+
+procedure TLogTests.RotationFinishesAnInterruptedOne;
+var
+  lLogger: TLogger;
+  lFile: string;
+begin
+  lFile := TPath.Combine(FDir, 'i.log');
+  TFile.WriteAllText(lFile, StringOfChar('x', 2000));
+  TFile.WriteAllText(TPath.Combine(FDir, 'i.0.log'), 'pending');
+  lLogger := TLogger.Create(lFile);
+  try
+    lLogger.MaxSizeBytes := 1000;
+    lLogger.BackupCount := 2;
+    lLogger.Info('first');
+    Assert.AreEqual('pending', TFile.ReadAllText(TPath.Combine(FDir, 'i.1.log')));
+    lLogger.Info('second');
+  finally
+    lLogger.Free;
+  end;
+  Assert.Contains(TFile.ReadAllText(TPath.Combine(FDir, 'i.1.log')), 'first');
+  Assert.AreEqual('pending', TFile.ReadAllText(TPath.Combine(FDir, 'i.2.log')));
+  Assert.Contains(TFile.ReadAllText(lFile), 'second');
 end;
 
 procedure TLogTests.ClearEmptiesAndDropsBackups;

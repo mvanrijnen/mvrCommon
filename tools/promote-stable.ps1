@@ -22,13 +22,21 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+
+# Runs git and stops on a failure: $ErrorActionPreference does not cover the exit code of a native command.
+function Invoke-Git {
+  & git @args
+  if ($LASTEXITCODE -ne 0) { throw "git $args failed ($LASTEXITCODE)" }
+}
+
 Push-Location $root
 try {
-  if (git status --porcelain) { throw 'The working tree is not clean.' }
-  git fetch origin --quiet
-  if ((git rev-parse main) -ne (git rev-parse origin/main)) { throw 'main differs from origin/main: push or pull first.' }
-  git checkout main --quiet
-  $commit = git rev-parse HEAD
+  if (Invoke-Git status --porcelain) { throw 'The working tree is not clean.' }
+  Invoke-Git fetch origin --quiet
+  $commit = Invoke-Git rev-parse main
+  if ($commit -ne (Invoke-Git rev-parse origin/main)) { throw 'main differs from origin/main: push or pull first.' }
+  Invoke-Git checkout main --quiet
+  if ((Invoke-Git rev-parse HEAD) -ne $commit) { throw "HEAD is not main ($commit)." }
 
   & cmd /c "`"$root\build.cmd`""
   if ($LASTEXITCODE -ne 0) { throw "build.cmd failed ($LASTEXITCODE)" }
@@ -45,24 +53,26 @@ try {
       if (-not (Test-Path $consumer.path)) { Write-Output "skip $($consumer.name): no checkout at $($consumer.path)"; continue }
       $sub = Join-Path $consumer.path $consumer.submodule
       if (-not (Test-Path (Join-Path $sub '.git'))) { Write-Output "skip $($consumer.name): no mvrCommon submodule"; continue }
-      $previous = git -C $sub rev-parse HEAD
+      $previous = Invoke-Git -C $sub rev-parse HEAD
       try {
-        git -C $sub fetch $root $commit --quiet
-        git -C $sub checkout $commit --quiet
+        Invoke-Git -C $sub fetch $root $commit --quiet
+        Invoke-Git -C $sub checkout $commit --quiet
+        if ((Invoke-Git -C $sub rev-parse HEAD) -ne $commit) { throw "$sub is not at $commit" }
         Write-Output "build $($consumer.name) against $commit"
         # rsvars.bat puts msbuild and the Delphi variables on the PATH (path from D:\Data\build_d13.ini).
         & cmd /c "call `"$rsvars`" >nul && cd /d `"$($consumer.path)`" && $($consumer.build)"
         if ($LASTEXITCODE -ne 0) { throw "$($consumer.name) does not build against main ($LASTEXITCODE)" }
       }
       finally {
+        # No throw here: it would hide the error that led to this point.
         git -C $sub checkout $previous --quiet
+        if ($LASTEXITCODE -ne 0) { Write-Warning "$sub could not be put back to $previous" }
       }
     }
   }
 
   if ($DryRun) { Write-Output "Dry run: stable would move to $commit"; return }
-  git push origin "${commit}:refs/heads/stable"
-  if ($LASTEXITCODE -ne 0) { throw 'push to stable failed (not a fast-forward?)' }
+  Invoke-Git push origin "${commit}:refs/heads/stable"
   Write-Output "stable = $commit"
 }
 finally {

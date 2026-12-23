@@ -71,8 +71,8 @@ type
     /// <summary>The client address: the right-most X-Forwarded-For hop that is not a trusted proxy when ARemoteIp
     /// is a trusted proxy, else ARemoteIp.</summary>
     function ClientAddress(const ARemoteIp, AForwardedFor: string): string;
-    /// <summary>Is the request from the local network (private client address, and when an untrusted LAN peer
-    /// forwards for someone, the forwarded hop must be private too)?</summary>
+    /// <summary>Is the request from the local network: a private client address, and every X-Forwarded-For hop private
+    /// too (a chain of proxies names its internet client further to the left)?</summary>
     function IsLocalClient(const ARemoteIp, AForwardedFor: string): Boolean;
     /// <summary>Lockout key: ASurface + ':' + the client address (IPv6 reduced to its /64).</summary>
     function ClientKey(const ASurface, ARemoteIp, AForwardedFor: string): string;
@@ -394,19 +394,17 @@ end;
 
 function TAuthThrottle.IsLocalClient(const ARemoteIp, AForwardedFor: string): Boolean;
 var
-  lHops: TArray<string>;
-  i: Integer;
+  lHop: string;
 begin
   Result := TUrl.IsPrivateAddress(ClientAddress(ARemoteIp, AForwardedFor));
-  if not Result or IsTrustedProxy(ARemoteIp.Trim) or (AForwardedFor.Trim = '') then
+  if not Result then
     exit;
-  // A LAN peer that forwards for someone (a reverse proxy not listed as trusted): the hop it received the request
-  // from must be local too.
-  lHops := AForwardedFor.Split([scForwardedSeparator]);
-  for i := High(lHops) downto Low(lHops) do
+  // Every hop counts, not only the right-most: behind two proxies that one is the inner proxy, and the internet
+  // client is further to the left. A forged hop can only make a client less local.
+  for lHop in AForwardedFor.Split([scForwardedSeparator]) do
   begin
-    if lHops[i].Trim <> '' then
-      exit(TUrl.IsPrivateAddress(lHops[i].Trim));
+    if (lHop.Trim <> '') and not TUrl.IsPrivateAddress(lHop.Trim) then
+      exit(False);
   end;
 end;
 

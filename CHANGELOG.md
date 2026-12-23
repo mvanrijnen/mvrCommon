@@ -60,4 +60,10 @@ consuming project when it moves its submodule past it.
   is in the template CLAUDE.md, the consumer section and docs/conventions.md; a `signed-release` Claude Code skill
   (preconditions, SimplySign, build, verify every file, publish only on request), installed by setup-consumer.ps1,
   which now copies every skill in templates/claude/skills (#44).
-- DUnitX tests (125) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `TAuthThrottle.IsLocalClient`: every `X-Forwarded-For` hop must be private, not only the right-most one; an internet
+  client behind two proxies counted as local (#45).
+- `TLogger` keeps its backups when another program holds the log file open: the active file is renamed first (to
+  `<name>.0.log`), the backups shift only when that worked (#46).
+- promote-stable.ps1 stops on every failing git command and verifies the commit it builds and promotes;
+  `tests\promote-stable.test.ps1` tests it from `build.cmd` (#47).
+- DUnitX tests (128) and `build.cmd` (Win64, Win32, Linux64 compile check).

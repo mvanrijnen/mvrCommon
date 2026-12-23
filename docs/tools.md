@@ -83,12 +83,14 @@ powershell -File tools\promote-stable.ps1 [-SkipConsumers] [-DryRun]
 
 Run in the mvrCommon checkout on `main`. Checks a clean tree in sync with `origin/main`, runs `build.cmd` and the
 i18n check, builds every consumer in `tools\consumers.json` that has a checkout and an mvrCommon submodule against
-this `main` commit (the submodule is restored afterwards), then fast-forwards `stable` on GitHub. Consumer builds
+this `main` commit (the submodule is restored afterwards), then fast-forwards `stable` on GitHub. It stops at any
+failing git command, for example a consumer submodule with local changes that refuses the checkout. Consumer builds
 are real builds: they increase the consumers' local build counters.
 
 ## build.cmd (in mvrCommon)
 
-Builds and runs the DUnitX tests for Win64 and Win32, compiles every `src\core` unit for Linux64, and checks the
+Builds and runs the DUnitX tests for Win64 and Win32, tests `promote-stable.ps1` against scratch repositories
+(`tests\promote-stable.test.ps1`), compiles every `src\core` unit for Linux64, and checks the
 project template: `new-project.ps1` generates it into `%TEMP%\mvrCommon-template\TplCheck` (linked to this working
 copy), its `build.cmd` builds app and tests without warnings or hints and runs the tests, and its i18n check must
 pass. Fails on any error, warning or hint in mvrCommon code. `build.cmd nolinux` and `build.cmd notemplate` skip

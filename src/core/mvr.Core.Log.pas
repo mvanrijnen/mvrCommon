@@ -6,7 +6,8 @@ unit mvr.Core.Log;
 
   - Every line: timestamp (local or UTC), level, text; UTF-8 without BOM.
   - At MaxSizeBytes (1 MB by default) the file is renamed to <name>.1.log, older ones shift up to
-    <name>.<BackupCount>.log; the oldest is dropped.
+    <name>.<BackupCount>.log; the oldest is dropped. While another program blocks the rename, the file keeps
+    growing and the backups stay. <name>.0.log exists only during a rotation.
   - Log failures are ignored: logging must never make an app fail.
   - One lock per logger: safe from any thread. Every line opens and closes the file, so another process (an
     editor, tail) can always read it.
@@ -108,6 +109,7 @@ const
   scUtcSuffix = 'Z';
   scLineFormat = '%s [%s] %s';
   scBackupFormat = '.%d.log';
+  cPendingIndex = 0;
   scExceptionFormat = '%s: %s (%s)';
   scLevelNames: array[TLogLevel] of string = ('DEBUG', 'INFO ', 'WARN ', 'ERROR');
 
@@ -137,6 +139,7 @@ procedure TLogger.RotateIfNeeded;
 var
   lSearch: TSearchRec;
   lSize: Int64;
+  lPending: string;
   i: Integer;
 begin
   if FindFirst(FFileName, faAnyFile, lSearch) <> 0 then
@@ -148,12 +151,17 @@ begin
   end;
   if lSize < FMaxSizeBytes then
     exit;
+  // The active file moves first: when another program holds it open this fails, and no backup may be lost then.
+  // A pending file that is there already is from an interrupted rotation: finish that one.
+  lPending := GetBackupName(cPendingIndex);
+  if not FileExists(lPending) and not RenameFile(FFileName, lPending) then
+    exit;
   System.SysUtils.DeleteFile(GetBackupName(Max(FBackupCount, 1)));
   for i := Max(FBackupCount, 1) - 1 downto 1 do
   begin
     RenameFile(GetBackupName(i), GetBackupName(i + 1));
   end;
-  RenameFile(FFileName, GetBackupName(1));
+  RenameFile(lPending, GetBackupName(1));
 end;
 
 procedure TLogger.AppendLine(const ALine: string);
@@ -274,7 +282,7 @@ begin
           lStream.Free;
         end;
       end;
-      for i := 1 to Max(FBackupCount, 1) do
+      for i := cPendingIndex to Max(FBackupCount, 1) do
       begin
         System.SysUtils.DeleteFile(GetBackupName(i));
       end;

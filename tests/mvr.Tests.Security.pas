@@ -119,6 +119,8 @@ type
     [Test]
     procedure ForwardedForOnlyFromTrustedProxy;
     [Test]
+    procedure EveryForwardedHopMustBeLocal;
+    [Test]
     procedure IPv6IsKeyedBySlash64;
     [Test]
     procedure MappedIPv4IsKeyedAsIPv4;
@@ -447,6 +449,26 @@ begin
     lThrottle.TrustedProxies := [];
     Assert.IsFalse(lThrottle.IsLocalClient('192.168.1.10', '8.8.8.8'), 'untrusted LAN proxy forwarding for a public client');
     Assert.IsTrue(lThrottle.IsLocalClient('192.168.1.10', ''));
+  finally
+    lThrottle.Free;
+  end;
+end;
+
+procedure TAuthThrottleTests.EveryForwardedHopMustBeLocal;
+var
+  lThrottle: TAuthThrottle;
+begin
+  lThrottle := NewThrottle(Self);
+  try
+    Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8, 10.0.0.6'), 'two untrusted proxies');
+    Assert.IsTrue(lThrottle.IsLocalClient('10.0.0.5', '192.168.1.20, , 10.0.0.6'), 'LAN client behind two proxies');
+    lThrottle.TrustedProxies := ['10.0.0.5'];
+    Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8, 10.0.0.6'), 'only the outer proxy is trusted');
+    Assert.IsTrue(lThrottle.IsLocalClient('10.0.0.5', '192.168.1.20'), 'trusted proxy with a LAN client');
+    Assert.IsTrue(lThrottle.IsLocalClient('10.0.0.5', ''), 'the proxy itself');
+    lThrottle.TrustedProxies := ['10.0.0.5', '10.0.0.6'];
+    Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8, 10.0.0.6'), 'both trusted, internet client');
+    Assert.IsFalse(lThrottle.IsLocalClient('8.8.8.8', '192.168.1.20'), 'forged header from outside');
   finally
     lThrottle.Free;
   end;
