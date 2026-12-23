@@ -11,7 +11,8 @@ unit mvr.Core.AuthThrottle;
   - The table is capped (MaxEntries): stale entries go first, then counting entries (oldest window first);
     blocked keys are never dropped, so a flood of fresh addresses cannot lift a lockout.
   - X-Forwarded-For is only believed from TrustedProxies, walked right to left (each proxy appends the address it
-    saw; the left part can be forged by the client).
+    saw; the left part can be forged by the client). A port behind a hop is dropped, and an IPv4-mapped IPv6
+    address (::ffff:a.b.c.d, a dual-stack socket) is the same proxy as its IPv4 address.
   - IPv6 clients are keyed by their /64: one host usually owns a whole /64 and could otherwise rotate addresses.
   - Thread-safe. }
 
@@ -123,6 +124,40 @@ begin
   end;
 end;
 
+// AAddress without a port: 'a.b.c.d:port' and '[ipv6]:port'; anything else unchanged.
+function WithoutPort(const AAddress: string): string;
+var
+  lPos: Integer;
+  lOctets: TArray<Byte>;
+begin
+  Result := AAddress;
+  lPos := Result.LastIndexOf(':');
+  if (lPos > 0) and (Result.Substring(0, lPos).EndsWith(']')
+    or TUrl.TryParseIPv4(Result.Substring(0, lPos), lOctets)) then
+  begin
+    Result := Result.Substring(0, lPos);
+  end;
+end;
+
+// One notation per address, to compare two of them; anything that is no address is returned as it is.
+function CanonicalAddress(const AAddress: string): string;
+var
+  lOctets: TArray<Byte>;
+  lWords: TArray<Word>;
+  lWord: Word;
+begin
+  Result := TUrl.StripBrackets(AAddress);
+  if not TUrl.TryParseIPv6(Result, lWords) then
+    exit;
+  if TUrl.TryMappedIPv4(lWords, lOctets) then
+    exit(Format('%d.%d.%d.%d', [lOctets[0], lOctets[1], lOctets[2], lOctets[3]]));
+  Result := '';
+  for lWord in lWords do
+  begin
+    Result := Result + scKeySeparator + IntToHex(lWord, 4);
+  end;
+end;
+
 function ClientAddressKey(const AAddress: string): string;
 var
   lHost: string;
@@ -130,7 +165,7 @@ var
   lWords: TArray<Word>;
   i: Integer;
 begin
-  Result := LowerCase(AAddress.Trim);
+  Result := LowerCase(WithoutPort(AAddress.Trim));
   lHost := TUrl.StripBrackets(Result);
   if TUrl.TryParseIPv4(lHost, lOctets) or not TUrl.TryParseIPv6(lHost, lWords) then
     exit;
@@ -356,13 +391,15 @@ end;
 function TAuthThrottle.IsTrustedProxy(const AIp: string): Boolean;
 var
   lItem: string;
+  lAddress: string;
 begin
   Result := False;
+  lAddress := CanonicalAddress(AIp);
   FLock.Acquire;
   try
     for lItem in FTrustedProxies do
     begin
-      if SameText(lItem, AIp) then
+      if SameText(CanonicalAddress(lItem), lAddress) then
         exit(True);
     end;
   finally
@@ -382,7 +419,7 @@ begin
     lHops := AForwardedFor.Split([scForwardedSeparator]);
     for i := High(lHops) downto Low(lHops) do
     begin
-      lHop := lHops[i].Trim;
+      lHop := WithoutPort(lHops[i].Trim);
       if lHop = '' then
         continue;
       Result := lHop;
@@ -403,7 +440,7 @@ begin
   // client is further to the left. A forged hop can only make a client less local.
   for lHop in AForwardedFor.Split([scForwardedSeparator]) do
   begin
-    if (lHop.Trim <> '') and not TUrl.IsPrivateAddress(lHop.Trim) then
+    if (lHop.Trim <> '') and not TUrl.IsPrivateAddress(WithoutPort(lHop.Trim)) then
       exit(False);
   end;
 end;

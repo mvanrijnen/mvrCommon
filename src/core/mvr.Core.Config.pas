@@ -38,7 +38,8 @@ unit mvr.Core.Config;
   are skipped, a name may occur once. "$${" stands for a literal "${". A secret that is not there, a named secrets
   file that does not exist, or a placeholder without any secrets file raises EConfigError with the path. ParseFile,
   ParseText and ConvertJsonFile never resolve secrets, so a conversion cannot write them into the YAML; SaveToFile
-  writes the values an object holds, so do not save an object that was loaded with secrets.
+  writes the values an object holds, so do not save an object that was loaded with secrets. The error for a value
+  that came from a secret shows '***' instead of the value (LoadDocument marks such nodes with the tag !secret).
   The converter registry is global (RegisterType at start-up, e.g. in an initialization section) and thread-safe;
   loading and saving keep no other state. *)
 
@@ -183,6 +184,12 @@ const
   scSecretClose = '}';
   scSecretSeparator = ':';
   scSecretComment = '#';
+  scSecretTag = '!secret';
+  scSecretShown = '***';
+  cSingleDigits = 7;
+  cSingleExactDigits = 9;
+  cDoubleDigits = 15;
+  cDoubleMaxDigits = 18;
 
 type
   TConfigConverter = record
@@ -416,12 +423,32 @@ begin
   Result := nil;
 end;
 
+// The value for an error message: a secret must not end up in a log.
+function ShownValue(const ANode: IYAMLValue): string;
+begin
+  if ANode.Tag = scSecretTag then
+  begin
+    Result := scSecretShown;
+  end
+  else
+  begin
+    Result := ANode.RawValue;
+  end;
+end;
+
+function IsUInt64Type(const AType: TRttiType): Boolean;
+begin
+  // Its limits come as Int64: 0 and -1.
+  Result := (AType is TRttiInt64Type) and (TRttiInt64Type(AType).MinValue = 0) and (TRttiInt64Type(AType).MaxValue = -1);
+end;
+
 function ReadScalar(const ANode: IYAMLValue; const AType: TRttiType; const APath: string): TValue;
 var
   lConverter: TConfigConverter;
   lText: string;
   lNames: TArray<string>;
   lInt: Int64;
+  lUInt: UInt64;
   lMin: Int64;
   lMax: Int64;
   lFloat: Extended;
@@ -438,7 +465,7 @@ begin
   begin
     if ANode.IsNull or not lConverter.FromText(lText, Result) then
     begin
-      Fail(APath, Format(_(rsInvalidValue), [lText, AType.Name]));
+      Fail(APath, Format(_(rsInvalidValue), [ShownValue(ANode), AType.Name]));
     end;
     exit;
   end;
@@ -456,18 +483,23 @@ begin
       end;
     tkInteger, tkInt64:
       begin
+        if IsUInt64Type(AType) and ANode.IsNumeric and IsDecimalInteger(lText) then
+        begin
+          if lText.StartsWith('-') or not TryStrToUInt64(lText, lUInt) then
+          begin
+            Fail(APath, Format(_(rsOutOfRange), [lText, '0', UIntToStr(High(UInt64))]));
+          end;
+          TValue.Make(@lUInt, AType.Handle, Result);
+          exit;
+        end;
         if not ANode.IsInteger or not IsDecimalInteger(lText) or not TryStrToInt64(lText, lInt) then
         begin
-          Fail(APath, Format(_(rsInvalidValue), [lText, _(rsKindInteger)]));
+          Fail(APath, Format(_(rsInvalidValue), [ShownValue(ANode), _(rsKindInteger)]));
         end;
         if AType.TypeKind = tkInt64 then
         begin
           lMin := TRttiInt64Type(AType).MinValue;
           lMax := TRttiInt64Type(AType).MaxValue;
-          if (lMin = 0) and (lMax = -1) then
-          begin
-            lMax := High(Int64); // UInt64: no values above High(Int64) from text, but no negatives either
-          end;
         end
         else if TRttiOrdinalType(AType).OrdType = otULong then
         begin
@@ -491,7 +523,7 @@ begin
         begin
           if not ANode.IsBoolean then
           begin
-            Fail(APath, Format(_(rsInvalidValue), [lText, _(rsKindBoolean)]));
+            Fail(APath, Format(_(rsInvalidValue), [ShownValue(ANode), _(rsKindBoolean)]));
           end;
           exit(TValue.From<Boolean>(ANode.AsBoolean));
         end;
@@ -503,7 +535,7 @@ begin
             exit(TValue.FromOrdinal(AType.Handle, TRttiEnumerationType(AType).MinValue + i));
           end;
         end;
-        Fail(APath, Format(_(rsUnknownEnum), [lText, string.Join(scNameSeparator, lNames)]));
+        Fail(APath, Format(_(rsUnknownEnum), [ShownValue(ANode), string.Join(scNameSeparator, lNames)]));
       end;
     tkFloat:
       begin
@@ -511,7 +543,7 @@ begin
         begin
           if ANode.IsNull or not TryIso8601ToUtc(lText, lDate) then
           begin
-            Fail(APath, Format(_(rsInvalidValue), [lText, _(rsKindDateTime)]));
+            Fail(APath, Format(_(rsInvalidValue), [ShownValue(ANode), _(rsKindDateTime)]));
           end;
           exit(TValue.From<TDateTime>(lDate));
         end;
@@ -519,13 +551,13 @@ begin
         begin
           if ANode.IsNull or not ANode.IsNumeric or not TryStrToCurr(lText, lCurrency, TFormatSettings.Invariant) then
           begin
-            Fail(APath, Format(_(rsInvalidValue), [lText, _(rsKindNumber)]));
+            Fail(APath, Format(_(rsInvalidValue), [ShownValue(ANode), _(rsKindNumber)]));
           end;
           exit(TValue.From<Currency>(lCurrency));
         end;
         if ANode.IsNull or not ANode.IsNumeric or not TryStrToFloat(lText, lFloat, TFormatSettings.Invariant) then
         begin
-          Fail(APath, Format(_(rsInvalidValue), [lText, _(rsKindNumber)]));
+          Fail(APath, Format(_(rsInvalidValue), [ShownValue(ANode), _(rsKindNumber)]));
         end;
         case TRttiFloatType(AType).FloatType of
           ftSingle:
@@ -840,6 +872,42 @@ end;
 
 procedure WriteObject(const AMapping: IYAMLMapping; const ASource: TObject); forward;
 
+// The short notation when it reads back as the same value (0.1), else all digits it needs.
+function FloatText(const AValue: TValue; const AType: TRttiFloatType): string;
+var
+  lSingle: Single;
+  lSingleBack: Single;
+  lDouble: Double;
+  lDoubleBack: Double;
+  i: Integer;
+begin
+  case AType.FloatType of
+    ftSingle:
+      begin
+        lSingle := AValue.AsExtended;
+        Result := FloatToStrF(lSingle, ffGeneral, cSingleDigits, 0, TFormatSettings.Invariant);
+        if not TryStrToFloat(Result, lSingleBack, TFormatSettings.Invariant) or (lSingleBack <> lSingle) then
+        begin
+          Result := FloatToStrF(lSingle, ffGeneral, cSingleExactDigits, 0, TFormatSettings.Invariant);
+        end;
+      end;
+    ftDouble:
+      begin
+        lDouble := AValue.AsExtended;
+        // 17 digits identify a Double, but the Win64 RTL does not always read them back exactly: take the first
+        // notation that does. Without one the last bit can differ after reading on Win64.
+        for i := cDoubleDigits to cDoubleMaxDigits do
+        begin
+          Result := FloatToStrF(lDouble, ffGeneral, i, 0, TFormatSettings.Invariant);
+          if TryStrToFloat(Result, lDoubleBack, TFormatSettings.Invariant) and (lDoubleBack = lDouble) then
+            break;
+        end;
+      end;
+  else
+    Result := FloatToStr(AValue.AsExtended, TFormatSettings.Invariant);
+  end;
+end;
+
 function WriteScalar(const ATarget: TTarget; const AValue: TValue; const AType: TRttiType): IYAMLValue;
 var
   lConverter: TConfigConverter;
@@ -854,7 +922,14 @@ begin
   end;
   case AType.TypeKind of
     tkInteger, tkInt64:
-      Result := ATarget.PutNumber(IntToStr(AValue.AsOrdinal));
+      if IsUInt64Type(AType) then
+      begin
+        Result := ATarget.PutNumber(UIntToStr(UInt64(AValue.AsOrdinal)));
+      end
+      else
+      begin
+        Result := ATarget.PutNumber(IntToStr(AValue.AsOrdinal));
+      end;
     tkEnumeration:
       if AType.Handle = TypeInfo(Boolean) then
       begin
@@ -875,7 +950,7 @@ begin
       end
       else
       begin
-        Result := ATarget.PutNumber(FloatToStr(AValue.AsExtended, TFormatSettings.Invariant));
+        Result := ATarget.PutNumber(FloatText(AValue, TRttiFloatType(AType)));
       end;
   else
     Result := ATarget.PutText(AValue.AsString);
@@ -1094,7 +1169,7 @@ begin
       lValue := lMapping.Items[lKey];
       if NeedsResolving(lValue) then
       begin
-        lMapping.AddOrSetValue(lKey, ResolveText(lValue.AsString, ChildPath(APath, lKey), ASource));
+        lMapping.AddOrSetValue(lKey, ResolveText(lValue.AsString, ChildPath(APath, lKey), ASource)).SetTag(scSecretTag);
       end
       else
       begin
@@ -1112,11 +1187,25 @@ begin
       begin
         lSequence.Delete(i);
         lSequence.InsertValue(i, ResolveText(lValue.AsString, ItemPath(APath, i), ASource));
+        lSequence.Items[i].SetTag(scSecretTag);
       end
       else
       begin
         ResolveNode(lValue, ItemPath(APath, i), ASource);
       end;
+    end;
+  end;
+end;
+
+// A file that is not UTF-8 is a config error with the file name, like any other unreadable content.
+function ReadConfigText(const AFileName: string): string;
+begin
+  try
+    Result := TAtomicFile.ReadText(AFileName);
+  except
+    on E: EEncodingError do
+    begin
+      raise EConfigError.Create(AFileName, E.Message);
     end;
   end;
 end;
@@ -1168,7 +1257,7 @@ begin
     lOptions.InputFormat := TYAMLInputFormat.yifJSON;
   end;
   try
-    Result := TYAML.LoadFromString(TAtomicFile.ReadText(AFileName), lOptions);
+    Result := TYAML.LoadFromString(ReadConfigText(AFileName), lOptions);
   except
     on E: EYAMLParseException do
     begin
@@ -1236,7 +1325,7 @@ var
   lSeparator: Integer;
   i: Integer;
 begin
-  lLines := TAtomicFile.ReadText(AFileName).Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
+  lLines := ReadConfigText(AFileName).Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
   for i := 0 to High(lLines) do
   begin
     lLine := Trim(lLines[i]);

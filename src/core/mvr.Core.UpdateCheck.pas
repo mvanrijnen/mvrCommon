@@ -73,6 +73,7 @@ uses
   System.DateUtils,
   System.JSON,
   System.SysUtils,
+  mvr.Core.Url,
   mvr.Core.Version;
 
 const
@@ -169,14 +170,13 @@ end;
 class function TUpdateCheck.IsAllowedDownloadUrl(const AUrl: string): Boolean;
 var
   lHost: string;
-  lRest: string;
 begin
   if not AUrl.StartsWith(scHttps, True) then
     exit(False);
-  lRest := Copy(AUrl, Length(scHttps) + 1, MaxInt);
-  lHost := LowerCase(Copy(lRest, 1, Pos('/', lRest + '/') - 1));
-  Result := (lHost = scGitHubHost)
-    or (lHost.EndsWith(scAssetHostSuffix) and not lHost.Contains('@') and not lHost.Contains(':'));
+  lHost := TUrl.Host(AUrl);
+  // No user info and no port: right after the scheme comes the host, and then the path.
+  Result := ((lHost = scGitHubHost) or lHost.EndsWith(scAssetHostSuffix))
+    and AUrl.Substring(Length(scHttps)).StartsWith(lHost + '/', True);
 end;
 
 class function TUpdateCheck.IsDue(const ALastUtc, ANowUtc: TDateTime; const AIntervalHours: Integer): Boolean;

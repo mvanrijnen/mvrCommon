@@ -46,12 +46,16 @@ const
   scMessageFormat = '%s.Activate';
 
 constructor TSingleInstance.Create(const AName: string);
+var
+  lError: DWORD;
 begin
   inherited Create;
   FActivateMessage := RegisterWindowMessage(PChar(Format(scMessageFormat, [AName])));
   FMutex := CreateMutex(nil, False, PChar(Format(scMutexFormat, [AName])));
-  // No mutex at all (very unusual): behave as the first instance rather than refusing to start.
-  FIsFirst := (FMutex = 0) or (GetLastError <> ERROR_ALREADY_EXISTS);
+  lError := GetLastError;
+  // Access denied: the mutex exists, but its owner runs with other rights (as administrator). No mutex for any other
+  // reason (very unusual): behave as the first instance rather than refusing to start.
+  FIsFirst := (lError <> ERROR_ALREADY_EXISTS) and (lError <> ERROR_ACCESS_DENIED);
 end;
 
 destructor TSingleInstance.Destroy;

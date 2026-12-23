@@ -55,8 +55,15 @@ var
   lText: string;
 begin
   TAtomicFile.RecoverInterruptedSave(FileName);
-  if TAtomicFile.TryReadText(FileName, lText) then
-    LoadFromJson(lText);
+  try
+    if TAtomicFile.TryReadText(FileName, lText) then
+      LoadFromJson(lText);
+  except
+    on E: EEncodingError do
+    begin
+      // Not UTF-8 (damaged, or saved by another editor): the defaults stay.
+    end;
+  end;
 end;
 
 procedure TAppSettings.Save;

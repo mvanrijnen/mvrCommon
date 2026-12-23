@@ -12,7 +12,7 @@ unit mvr.Core.Lang;
     The project includes both in its .rc. A project translation wins over an mvrCommon one for the same text.
     Keep them in step with tools\i18n.py (update/check), in the project and in mvrCommon.
   - The language is chosen at startup and may change while running (SetUiLanguage). Only the main thread switches;
-    _ may be called from any thread as long as no switch is in progress.
+    _ may be called from any thread, also during a switch: the English catalogue is built once and stays in memory.
   - Without a catalogue (Dutch) _ returns the source text unchanged.
   - Designer forms (.dfm/.fmx): TranslateComponent translates the stored texts of a form and everything it owns
     (Caption, Hint, TextHint, Title, Filter, Items, and Text of collection items such as status bar panels and list
@@ -83,7 +83,10 @@ const
   scItemIndexProperty = 'ItemIndex';
 
 var
+  // The active catalogue: nil (Dutch) or GEnglish. GEnglish is complete before it becomes active and is only freed at
+  // the end, because another thread may be reading it.
   GCatalogue: TDictionary<string, string>;
+  GEnglish: TDictionary<string, string>;
   GLanguageCode: string = scDutch;
 
 function UiLanguageFromName(const AName: string): TUiLanguage;
@@ -293,19 +296,35 @@ procedure SetUiLanguage(const ACode: string);
 var
   lCommon: string;
   lApp: string;
+  lCatalogue: TDictionary<string, string>;
 begin
-  FreeAndNil(GCatalogue);
-  GLanguageCode := scDutch;
   if not SameText(ACode, scEnglish) then
+  begin
+    GCatalogue := nil;
+    GLanguageCode := scDutch;
     exit;
+  end;
+  if GEnglish <> nil then
+  begin
+    GCatalogue := GEnglish;
+    GLanguageCode := scEnglish;
+    exit;
+  end;
   lCommon := LoadCatalogueResource(scCommonCatalogueResource);
   lApp := LoadCatalogueResource(scAppCatalogueResource);
   if (lCommon = '') and (lApp = '') then
     exit;
-  GCatalogue := TDictionary<string, string>.Create;
-  // mvrCommon first, then the project: for the same source text the project's translation wins.
-  ParsePoCatalogue(lCommon, GCatalogue);
-  ParsePoCatalogue(lApp, GCatalogue);
+  lCatalogue := TDictionary<string, string>.Create;
+  try
+    // mvrCommon first, then the project: for the same source text the project's translation wins.
+    ParsePoCatalogue(lCommon, lCatalogue);
+    ParsePoCatalogue(lApp, lCatalogue);
+  except
+    lCatalogue.Free;
+    raise;
+  end;
+  GEnglish := lCatalogue;
+  GCatalogue := GEnglish;
   GLanguageCode := scEnglish;
 end;
 
@@ -315,8 +334,12 @@ begin
 end;
 
 function _(const AText: string): string;
+var
+  lCatalogue: TDictionary<string, string>;
 begin
-  if (GCatalogue = nil) or not GCatalogue.TryGetValue(AText, Result) then
+  // Read once: the main thread may switch in between.
+  lCatalogue := GCatalogue;
+  if (lCatalogue = nil) or not lCatalogue.TryGetValue(AText, Result) then
   begin
     Result := AText;
   end;
@@ -506,6 +529,7 @@ end;
 initialization
 
 finalization
-  FreeAndNil(GCatalogue);
+  GCatalogue := nil;
+  FreeAndNil(GEnglish);
 
 end.

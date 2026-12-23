@@ -39,7 +39,8 @@ $version = Get-ExeVersion -Path $exe
 
 # Sign the exe before it is packed; an exe that already has a valid signature is kept.
 $sign = Join-Path $root '3thParty\mvrCommon\tools\sign-certumcloud.ps1'
-$signArgs = @('-Description', 'MyApp', '-Url', "https://github.com/$repo")
+# A hashtable: the elements of an array would be passed by position, as file names.
+$signArgs = @{ Description = 'MyApp'; Url = "https://github.com/$repo" }
 $signing = (& $sign -IsConfigured) -eq 'yes'
 if ($signing -and (Get-AuthenticodeSignature $exe).Status -ne 'Valid') { & $sign @signArgs $exe }
 $signed = (Get-AuthenticodeSignature $exe).Status -eq 'Valid'

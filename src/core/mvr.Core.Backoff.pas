@@ -11,8 +11,9 @@ unit mvr.Core.Backoff;
       if DoWork then lBackoff.Reset else Sleep(lBackoff.NextDelayMs);
     until Terminated;
 
-  A server's Retry-After wins over the computed delay (NextDelayMs(ARetryAfterMs)). Jitter (up to 20 %) keeps
-  several clients from retrying in step. }
+  A server's Retry-After wins over the computed delay (NextDelayMs(ARetryAfterMs)). Jitter (up to 20 %, never
+  above the maximum) keeps several clients from retrying in step; every backoff has its own random seed, so Random and
+  RandSeed of the app are not touched. }
 
 interface
 
@@ -25,6 +26,8 @@ type
     FCurrentMs: Cardinal;
     FUseJitter: Boolean;
     FAttempts: Integer;
+    FSeed: Cardinal;
+    function NextRandom(const ARange: Cardinal): Cardinal;
   public
     const
       cDefaultInitialMs = 1000;
@@ -45,19 +48,32 @@ type
 implementation
 
 uses
-  System.Math;
+  System.Math,
+  System.SysUtils;
 
 class function TBackoff.Create(const AInitialMs, AMaxMs: Cardinal; const AUseJitter: Boolean): TBackoff;
 begin
   Result.FInitialMs := Max(AInitialMs, 1);
   Result.FMaxMs := Max(AMaxMs, Result.FInitialMs);
   Result.FUseJitter := AUseJitter;
+  // Never 0: the generator would stay there.
+  Result.FSeed := Cardinal(TGUID.NewGuid.D1) or 1;
   Result.Reset;
+end;
+
+// 0 .. ARange - 1 (xorshift32).
+function TBackoff.NextRandom(const ARange: Cardinal): Cardinal;
+begin
+  FSeed := FSeed xor (FSeed shl 13);
+  FSeed := FSeed xor (FSeed shr 17);
+  FSeed := FSeed xor (FSeed shl 5);
+  Result := FSeed mod ARange;
 end;
 
 function TBackoff.NextDelayMs(const ARetryAfterMs: Cardinal): Cardinal;
 var
   lJitter: Cardinal;
+  lHighest: Cardinal;
 begin
   Result := FCurrentMs;
   if FUseJitter then
@@ -65,7 +81,9 @@ begin
     lJitter := Result * cJitterPercent div 100;
     if lJitter > 0 then
     begin
-      Result := Result - lJitter + Cardinal(Random(Integer(2 * lJitter) + 1));
+      lHighest := Min(Int64(Result) + lJitter, Int64(FMaxMs));
+      Result := Result - lJitter;
+      Result := Result + NextRandom(lHighest - Result + 1);
     end;
   end;
   if ARetryAfterMs > Result then

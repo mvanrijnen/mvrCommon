@@ -121,6 +121,8 @@ type
     [Test]
     procedure EveryForwardedHopMustBeLocal;
     [Test]
+    procedure ProxyNotationAndPortsDoNotMatter;
+    [Test]
     procedure IPv6IsKeyedBySlash64;
     [Test]
     procedure MappedIPv4IsKeyedAsIPv4;
@@ -302,6 +304,8 @@ begin
   Assert.IsTrue(TUrl.IsHostOrSubdomain('https://objects.githubusercontent.com/x', 'githubusercontent.com'));
   Assert.IsTrue(TUrl.IsHostOrSubdomain('https://GitHub.com/x', 'github.com'));
   Assert.IsFalse(TUrl.IsHostOrSubdomain('https://evilgithub.com/x', 'github.com'));
+  Assert.IsFalse(TUrl.IsHostOrSubdomain('https://evil.example\@github.com/', 'github.com'), 'a backslash ends the host');
+  Assert.IsFalse(TUrl.IsHostOrSubdomain('evil.example/?u=https://github.com/x', 'github.com'), 'a URL in the query');
 end;
 
 procedure TUrlTests.PrivateAddress(const AAddress: string; const AExpected: Boolean);
@@ -469,6 +473,27 @@ begin
     lThrottle.TrustedProxies := ['10.0.0.5', '10.0.0.6'];
     Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8, 10.0.0.6'), 'both trusted, internet client');
     Assert.IsFalse(lThrottle.IsLocalClient('8.8.8.8', '192.168.1.20'), 'forged header from outside');
+  finally
+    lThrottle.Free;
+  end;
+end;
+
+procedure TAuthThrottleTests.ProxyNotationAndPortsDoNotMatter;
+var
+  lThrottle: TAuthThrottle;
+begin
+  lThrottle := NewThrottle(Self);
+  try
+    lThrottle.TrustedProxies := ['10.0.0.5', '2001:db8::1'];
+    Assert.AreEqual('8.8.8.8', lThrottle.ClientAddress('::ffff:10.0.0.5', '8.8.8.8'), 'dual-stack socket');
+    Assert.AreEqual('8.8.8.8', lThrottle.ClientAddress('2001:0DB8:0::1', '8.8.8.8'), 'other IPv6 notation');
+    Assert.AreEqual('2001:db8::2', lThrottle.ClientAddress('2001:db8::2', '8.8.8.8'), 'another address is not trusted');
+    Assert.AreEqual('8.8.8.8', lThrottle.ClientAddress('10.0.0.5', '8.8.8.8:51234, 10.0.0.5:80'), 'ports are dropped');
+    Assert.AreEqual(lThrottle.ClientKey('login', '10.0.0.5', '[2001:db8:1:2::5]:1000'),
+      lThrottle.ClientKey('login', '10.0.0.5', '2001:db8:1:2::5'));
+    Assert.AreEqual('2001:db8::7', lThrottle.ClientAddress('10.0.0.5', '2001:db8::7'), 'no port in a bare IPv6 address');
+    Assert.IsTrue(lThrottle.IsLocalClient('10.0.0.5', '192.168.1.20:5000'));
+    Assert.IsFalse(lThrottle.IsLocalClient('10.0.0.5', '8.8.8.8:5000'));
   finally
     lThrottle.Free;
   end;

@@ -30,6 +30,8 @@ type
     procedure RecoverDropsTempWhenTargetExists;
     [Test]
     procedure SeedFileOnlyOnce;
+    [Test]
+    procedure FileNameWithoutFolder;
   end;
 
   [TestFixture]
@@ -50,6 +52,10 @@ type
     [Test]
     procedure RotationFinishesAnInterruptedOne;
     [Test]
+    procedure OnLineGetsLinesTheFileCannotTake;
+    [Test]
+    procedure WrongFormatIsLoggedAndDoesNotRaise;
+    [Test]
     procedure RingKeepsNewestLines;
     [Test]
     procedure RingFiltersAndLimits;
@@ -68,6 +74,12 @@ type
     procedure WorkerRunsAndStops;
     [Test]
     procedure WorkerReportsFailedStart;
+    [Test]
+    procedure WorkerThatIsDoneCountsAsStarted;
+    [Test]
+    procedure MutexWithoutAccessIsAnotherInstance;
+    [Test]
+    procedure FailedHttpRequestHasAnError;
   end;
 
   [TestFixture]
@@ -82,6 +94,7 @@ type
 implementation
 
 uses
+  Winapi.Windows,
   System.Classes,
   System.IOUtils,
   System.SyncObjs,
@@ -91,6 +104,8 @@ uses
   mvr.Core.Log,
   mvr.Core.LogRing,
   mvr.Core.Worker,
+  mvr.Win.Http,
+  mvr.Win.SingleInstance,
   mvr.Win.StackTrace,
   mvr.UI.Theme;
 
@@ -185,6 +200,28 @@ begin
   TFile.WriteAllText(lTarget, 'edited');
   Assert.IsFalse(TAppPaths.SeedFile(lSample, lTarget));
   Assert.AreEqual('edited', TFile.ReadAllText(lTarget));
+end;
+
+procedure TFilesTests.FileNameWithoutFolder;
+var
+  lCurrent: string;
+  lLogger: TLogger;
+begin
+  lCurrent := GetCurrentDir;
+  SetCurrentDir(FDir);
+  try
+    TAtomicFile.WriteText('plain.txt', 'x');
+    Assert.AreEqual('x', TAtomicFile.ReadText('plain.txt'));
+    lLogger := TLogger.Create('plain.log');
+    try
+      lLogger.Info('line');
+    finally
+      lLogger.Free;
+    end;
+    Assert.IsTrue(FileExists('plain.log'));
+  finally
+    SetCurrentDir(lCurrent);
+  end;
 end;
 
 { TLogTests }
@@ -301,6 +338,46 @@ begin
   Assert.Contains(TFile.ReadAllText(lFile), 'second');
 end;
 
+procedure TLogTests.OnLineGetsLinesTheFileCannotTake;
+var
+  lLogger: TLogger;
+  lLock: TFileStream;
+  lLines: Integer;
+begin
+  lLines := 0;
+  lLogger := TLogger.Create(TPath.Combine(FDir, 'o.log'));
+  try
+    lLogger.OnLine :=
+      procedure(const ALevel: TLogLevel; const ALine: string)
+      begin
+        Inc(lLines);
+        raise EInvalidOperation.Create('a failing listener is ignored');
+      end;
+    lLock := TFileStream.Create(lLogger.FileName, fmCreate or fmShareExclusive);
+    try
+      lLogger.Error('cannot be written');
+    finally
+      lLock.Free;
+    end;
+  finally
+    lLogger.Free;
+  end;
+  Assert.AreEqual(1, lLines);
+end;
+
+procedure TLogTests.WrongFormatIsLoggedAndDoesNotRaise;
+var
+  lLogger: TLogger;
+begin
+  lLogger := TLogger.Create(TPath.Combine(FDir, 'w.log'));
+  try
+    lLogger.Info('count %d', ['text']);
+  finally
+    lLogger.Free;
+  end;
+  Assert.Contains(TFile.ReadAllText(TPath.Combine(FDir, 'w.log')), 'count %d [');
+end;
+
 procedure TLogTests.ClearEmptiesAndDropsBackups;
 var
   lLogger: TLogger;
@@ -398,8 +475,10 @@ type
   private
     FFailStart: Boolean;
     FShutdownCalled: Boolean;
+    FEndsAtOnce: Boolean;
   protected
     procedure Startup; override;
+    procedure Run; override;
     procedure Shutdown; override;
   end;
 
@@ -407,6 +486,14 @@ procedure TTestWorker.Startup;
 begin
   if FFailStart then
     raise EInvalidOperation.Create('no config');
+end;
+
+procedure TTestWorker.Run;
+begin
+  if not FEndsAtOnce then
+  begin
+    inherited Run;
+  end;
 end;
 
 procedure TTestWorker.Shutdown;
@@ -457,6 +544,77 @@ begin
   finally
     lWorker.Free;
   end;
+end;
+
+procedure TThreadingTests.WorkerThatIsDoneCountsAsStarted;
+var
+  lWorker: TTestWorker;
+begin
+  lWorker := TTestWorker.Create;
+  try
+    lWorker.FEndsAtOnce := True;
+    lWorker.Start;
+    lWorker.WaitFor;
+    Assert.AreEqual(TWorkerState.Stopped, lWorker.State);
+    Assert.IsTrue(lWorker.WaitStartDone(0));
+  finally
+    lWorker.Free;
+  end;
+end;
+
+procedure TThreadingTests.MutexWithoutAccessIsAnotherInstance;
+const
+  cAclRevision = 2;
+var
+  lName: string;
+  lMutex: THandle;
+  lInstance: TSingleInstance;
+  lAcl: array[0..63] of Byte;
+  lDescriptor: TSecurityDescriptor;
+  lAttributes: TSecurityAttributes;
+begin
+  lName := 'mvrCommonTests-' + TGUID.NewGuid.ToString;
+  // An empty access list: nobody may open the mutex, like that of an instance with higher rights.
+  Assert.IsTrue(InitializeAcl(PACL(@lAcl)^, SizeOf(lAcl), cAclRevision));
+  Assert.IsTrue(InitializeSecurityDescriptor(@lDescriptor, SECURITY_DESCRIPTOR_REVISION));
+  Assert.IsTrue(SetSecurityDescriptorDacl(@lDescriptor, True, PACL(@lAcl), False));
+  lAttributes.nLength := SizeOf(lAttributes);
+  lAttributes.lpSecurityDescriptor := @lDescriptor;
+  lAttributes.bInheritHandle := False;
+  lMutex := CreateMutex(@lAttributes, False, PChar('Local\' + lName + '.SingleInstance'));
+  try
+    Assert.IsTrue(lMutex <> 0);
+    lInstance := TSingleInstance.Create(lName);
+    try
+      Assert.IsFalse(lInstance.IsFirst);
+    finally
+      lInstance.Free;
+    end;
+  finally
+    CloseHandle(lMutex);
+  end;
+  lInstance := TSingleInstance.Create(lName);
+  try
+    Assert.IsTrue(lInstance.IsFirst);
+  finally
+    lInstance.Free;
+  end;
+end;
+
+procedure TThreadingTests.FailedHttpRequestHasAnError;
+var
+  lClient: THttpsClient;
+  lResult: THttpResult;
+begin
+  // .invalid never resolves (RFC 2606); without a network the request fails as well.
+  lClient := THttpsClient.Create('mvrCommonTests');
+  try
+    lResult := lClient.Get('mvrcommon.invalid', '/');
+  finally
+    lClient.Free;
+  end;
+  Assert.IsFalse(lResult.IsOk);
+  Assert.AreNotEqual('', lResult.Error);
 end;
 
 { TThemeTests }

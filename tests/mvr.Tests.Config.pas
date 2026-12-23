@@ -88,6 +88,17 @@ type
     property Big: Int64 read FBig write FBig;
   end;
 
+  TConfigNumbers = class
+  strict private
+    FSmall: Single;
+    FLarge: Double;
+    FCount: UInt64;
+  public
+    property Small: Single read FSmall write FSmall;
+    property Large: Double read FLarge write FLarge;
+    property Count: UInt64 read FCount write FCount;
+  end;
+
   [ConfigAllowUnknown]
   TConfigLoose = class
   strict private
@@ -129,6 +140,14 @@ type
     procedure SecretsFileCanBeNamed;
     [Test]
     procedure SecretErrorsNameTheirPlace;
+    [Test]
+    procedure SecretValueIsNotInAnError;
+    [Test]
+    procedure SecretInAFreeSubtreeIsPlainJson;
+    [Test]
+    procedure NumbersKeepTheirValue;
+    [Test]
+    procedure FileThatIsNotUtf8IsAConfigError;
   end;
 
 implementation
@@ -546,6 +565,128 @@ end;
 function DecimalToText(const AValue: TValue): string;
 begin
   Result := AValue.AsType<TExactDecimal>.Text;
+end;
+
+procedure TConfigTests.SecretValueIsNotInAnError;
+var
+  lDir: string;
+  lRoot: TConfigRoot;
+  lYaml: string;
+begin
+  lDir := NewTempDir;
+  try
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'secrets.txt'), 'token: s3cr3t');
+    for lYaml in TArray<string>.Create('port: ${token}', 'enabled: ${token}', 'level: ${token}', 'ratio: ${token}',
+      'price: ${token}', 'started: ${token}', 'big: ${token}') do
+    begin
+      TAtomicFile.WriteText(TPath.Combine(lDir, 'app.yaml'), 'name: x' + sLineBreak + lYaml);
+      lRoot := TConfigRoot.Create;
+      try
+        try
+          TConfig.LoadFromFile(TPath.Combine(lDir, 'app.yaml'), lRoot);
+          Assert.Fail('no error for ' + lYaml);
+        except
+          on E: EConfigError do
+          begin
+            Assert.IsFalse(E.Message.Contains('s3cr3t'), lYaml);
+            Assert.Contains(E.Message, '***', lYaml);
+          end;
+        end;
+      finally
+        lRoot.Free;
+      end;
+    end;
+  finally
+    TDirectory.Delete(lDir, True);
+  end;
+end;
+
+procedure TConfigTests.SecretInAFreeSubtreeIsPlainJson;
+var
+  lDir: string;
+  lRoot: TConfigRoot;
+  lJson: TJSONValue;
+begin
+  lDir := NewTempDir;
+  lRoot := TConfigRoot.Create;
+  try
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'secrets.txt'), 'token: s3cr3t');
+    TAtomicFile.WriteText(TPath.Combine(lDir, 'app.yaml'),
+      'name: x' + sLineBreak + 'options: {key: "${token}", list: ["${token}"]}');
+    TConfig.LoadFromFile(TPath.Combine(lDir, 'app.yaml'), lRoot);
+    lJson := TConfig.ToJson(lRoot.Options);
+    try
+      Assert.AreEqual('{"key":"s3cr3t","list":["s3cr3t"]}', lJson.ToJSON);
+    finally
+      lJson.Free;
+    end;
+  finally
+    lRoot.Free;
+    TDirectory.Delete(lDir, True);
+  end;
+end;
+
+procedure TConfigTests.NumbersKeepTheirValue;
+const
+  cLastBits = 4.5E-16; // TryStrToFloat on Win64 can be off by the last bit
+var
+  lSource: TConfigNumbers;
+  lTarget: TConfigNumbers;
+  i: Integer;
+begin
+  lSource := TConfigNumbers.Create;
+  lTarget := TConfigNumbers.Create;
+  try
+    lSource.Large := 0.1;
+    lSource.Small := 0.1;
+    lSource.Count := High(UInt64);
+    Assert.Contains(TConfig.SaveToString(lSource), 'small: 0.1' + sLineBreak, 'short notation where it is exact');
+    for i := 1 to 500 do
+    begin
+      lSource.Large := i / 7 * 1E10 / (i * i + 3);
+      lSource.Small := i / 7;
+      TConfig.LoadFromString(TConfig.SaveToString(lSource), lTarget);
+      Assert.IsTrue(Abs(lSource.Large - lTarget.Large) <= cLastBits * lSource.Large, 'Double ' + IntToStr(i));
+      Assert.IsTrue(lSource.Small = lTarget.Small, 'Single ' + IntToStr(i));
+      Assert.IsTrue(lSource.Count = lTarget.Count, 'UInt64');
+    end;
+    Assert.WillRaise(
+      procedure
+      begin
+        TConfig.LoadFromString('count: -1', lTarget);
+      end, EConfigError);
+    Assert.WillRaise(
+      procedure
+      begin
+        TConfig.LoadFromString('count: 18446744073709551616', lTarget);
+      end, EConfigError);
+  finally
+    lTarget.Free;
+    lSource.Free;
+  end;
+end;
+
+procedure TConfigTests.FileThatIsNotUtf8IsAConfigError;
+var
+  lDir: string;
+  lFile: string;
+begin
+  lDir := NewTempDir;
+  try
+    lFile := TPath.Combine(lDir, 'ansi.yaml');
+    TFile.WriteAllBytes(lFile, TBytes.Create(Ord('a'), Ord(':'), Ord(' '), $E9, Ord('b')));
+    try
+      TConfig.ParseFile(lFile);
+      Assert.Fail('no error');
+    except
+      on E: EConfigError do
+      begin
+        Assert.AreEqual(lFile, E.Path);
+      end;
+    end;
+  finally
+    TDirectory.Delete(lDir, True);
+  end;
 end;
 
 initialization

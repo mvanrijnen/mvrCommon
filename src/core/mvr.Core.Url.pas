@@ -17,7 +17,7 @@ type
     const
       scHttps = 'https://';
       scHttp = 'http://';
-    /// <summary>Host part of a URL (with or without scheme), lower case, up to the first / ? # : or @; '' when none.
+    /// <summary>Host part of a URL (with or without scheme), lower case, up to the first / \ ? # : or @; '' when none.
     /// IPv6 literals in brackets are returned with their brackets.</summary>
     class function Host(const AUrl: string): string; static;
     /// <summary>Contains control characters, spaces or characters that mean something to the shell or in HTML.</summary>
@@ -84,6 +84,8 @@ const
   scWordSeparator = ':';
   scCompressed = '::';
   scHexPrefix = '$';
+  // A browser reads '\' as '/', so it ends the host as well.
+  cHostEnds: array[0..3] of Char = ('/', '\', '?', '#');
 
 function IsPrivateIPv4(const AOctets: TArray<Byte>): Boolean;
 begin
@@ -138,13 +140,14 @@ var
 begin
   lRest := AUrl;
   lPos := Pos('://', lRest);
-  if lPos > 0 then
+  // Only a scheme when nothing ends the host before it (good.example/?u=https://other.example has none).
+  if (lPos > 0) and (lRest.IndexOfAny(cHostEnds) = lPos) then
   begin
     lRest := Copy(lRest, lPos + 3, MaxInt);
   end;
   // User info (user:pass@host) is cut off so the real host is checked, not the decoy before the @.
   lEnd := Length(lRest) + 1;
-  for lChar in ['/', '?', '#'] do
+  for lChar in cHostEnds do
   begin
     lPos := Pos(lChar, lRest);
     if (lPos > 0) and (lPos < lEnd) then

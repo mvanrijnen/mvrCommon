@@ -87,6 +87,10 @@ const
   scAcceptFormat = 'Accept: %s';
   scDefaultAccept = 'application/vnd.github+json, application/json, application/octet-stream';
   scHttpStatus = 'HTTP %d';
+  cWinHttpErrorFirst = 12000;
+  cWinHttpErrorLast = 12999;
+  scErrorFormat = '%s (%d)';
+  scErrorCodeFormat = 'WinHTTP %d';
 
 resourcestring
   rsUnknownRedirect = 'doorverwezen naar een onbekende server';
@@ -103,6 +107,28 @@ function WinHttpQueryHeaders(ARequest: HINTERNET; AInfoLevel: DWORD; AName: PWid
 function WinHttpReadData(ARequest: HINTERNET; ABuffer: Pointer; AToRead: DWORD; var ARead: DWORD): BOOL; stdcall; external scWinHttp name 'WinHttpReadData' delayed;
 function WinHttpQueryOption(AHandle: HINTERNET; AOption: DWORD; ABuffer: Pointer; var ALength: DWORD): BOOL; stdcall; external scWinHttp name 'WinHttpQueryOption' delayed;
 function WinHttpCloseHandle(AHandle: HINTERNET): BOOL; stdcall; external scWinHttp name 'WinHttpCloseHandle' delayed;
+
+// The text of a Windows error, never empty: THttpResult.IsOk relies on that. The WinHTTP codes (12xxx) are not in the
+// system's message table but in winhttp.dll.
+function ErrorText(const ACode: Cardinal): string;
+var
+  lModule: HMODULE;
+begin
+  lModule := 0;
+  if (ACode >= cWinHttpErrorFirst) and (ACode <= cWinHttpErrorLast) then
+  begin
+    lModule := GetModuleHandle(scWinHttp);
+  end;
+  Result := SysErrorMessage(ACode, lModule);
+  if Result = '' then
+  begin
+    Result := Format(scErrorCodeFormat, [ACode]);
+  end
+  else
+  begin
+    Result := Format(scErrorFormat, [Result, ACode]);
+  end;
+end;
 
 function THttpResult.IsOk: Boolean;
 begin
@@ -122,7 +148,7 @@ begin
     end;
     if FSession = nil then
     begin
-      FLoadError := SysErrorMessage(GetLastError);
+      FLoadError := ErrorText(GetLastError);
     end
     else
     begin
@@ -174,7 +200,7 @@ begin
     end;
     if lRequest = nil then
     begin
-      Result.Error := SysErrorMessage(GetLastError);
+      Result.Error := ErrorText(GetLastError);
       exit;
     end;
     if Assigned(AAllowRedirect) then
@@ -189,7 +215,7 @@ begin
     if not WinHttpSendRequest(lRequest, PChar(Format(scAcceptFormat, [FAccept])), DWORD(-1), nil, 0, 0, 0)
       or not WinHttpReceiveResponse(lRequest, nil) then
     begin
-      Result.Error := SysErrorMessage(GetLastError);
+      Result.Error := ErrorText(GetLastError);
       exit;
     end;
     lSize := SizeOf(lStatus);
@@ -216,7 +242,7 @@ begin
       lRead := 0;
       if not WinHttpReadData(lRequest, @lChunk[0], SizeOf(lChunk), lRead) then
       begin
-        Result.Error := SysErrorMessage(GetLastError);
+        Result.Error := ErrorText(GetLastError);
         exit;
       end;
       if lRead > 0 then
@@ -230,7 +256,14 @@ begin
       Result.Error := _(rsAnswerTooLarge);
       exit;
     end;
-    Result.Body := TEncoding.UTF8.GetString(lAnswer);
+    try
+      Result.Body := TEncoding.UTF8.GetString(lAnswer);
+    except
+      on E: EEncodingError do
+      begin
+        Result.Error := E.Message;
+      end;
+    end;
   finally
     if lRequest <> nil then
     begin

@@ -38,6 +38,7 @@ type
     FStartDoneEvent: TEvent;
     FDoneEvent: TEvent;
     FState: Integer;
+    FIsStartupDone: Boolean;
     FLastError: string;
     FLock: TCriticalSection;
     FOnStateChanged: TWorkerStateEvent;
@@ -69,7 +70,8 @@ type
     procedure SignalStop;
     /// <summary>Signals stop and waits for the thread to end, at most ATimeoutMs (INFINITE = no limit). True when it ended.</summary>
     function StopAndWait(const ATimeoutMs: Cardinal = INFINITE): Boolean;
-    /// <summary>Waits until Startup finished (successfully or not). True when it finished within ATimeoutMs and the state is Running.</summary>
+    /// <summary>Waits until Startup finished (successfully or not). True when it succeeded
+    /// within ATimeoutMs and the worker has not failed since; a worker that is already done counts as started.</summary>
     function WaitStartDone(const ATimeoutMs: Cardinal): Boolean;
     /// <summary>Current state.</summary>
     property State: TWorkerState read GetState;
@@ -202,6 +204,8 @@ begin
     end;
   end;
   SetState(TWorkerState.Running);
+  // Written before the event that lets WaitStartDone read it.
+  FIsStartupDone := True;
   FStartDoneEvent.SetEvent;
   try
     try
@@ -261,7 +265,8 @@ end;
 
 function TWorkerRunner.WaitStartDone(const ATimeoutMs: Cardinal): Boolean;
 begin
-  Result := (FStartDoneEvent.WaitFor(ATimeoutMs) = wrSignaled) and (GetState = TWorkerState.Running);
+  Result := (FStartDoneEvent.WaitFor(ATimeoutMs) = wrSignaled) and FIsStartupDone
+    and (GetState <> TWorkerState.Failed);
 end;
 
 end.

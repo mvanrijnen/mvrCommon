@@ -8,10 +8,12 @@ unit mvr.Core.Log;
   - At MaxSizeBytes (1 MB by default) the file is renamed to <name>.1.log, older ones shift up to
     <name>.<BackupCount>.log; the oldest is dropped. While another program blocks the rename, the file keeps
     growing and the backups stay. <name>.0.log exists only during a rotation.
-  - Log failures are ignored: logging must never make an app fail.
+  - Log failures are ignored: logging must never make an app fail. A format string that does not match its
+    arguments is logged as it is, with the error behind it.
   - One lock per logger: safe from any thread. Every line opens and closes the file, so another process (an
     editor, tail) can always read it.
-  - OnLine lets a host mirror lines elsewhere (a UI log view through mvr.Core.LogRing, the Windows Event Log). }
+  - OnLine lets a host mirror lines elsewhere (a UI log view through mvr.Core.LogRing, the Windows Event Log). It
+    also gets a line that could not be written to the file. }
 
 interface
 
@@ -86,7 +88,7 @@ type
     property BackupCount: Integer read FBackupCount write FBackupCount;
     /// <summary>Timestamps in UTC (services) instead of local time (desktop apps).</summary>
     property UseUtc: Boolean read FUseUtc write FUseUtc;
-    /// <summary>Optional: after every line written, inside the lock and on the logging thread.</summary>
+    /// <summary>Optional: for every line, after the attempt to write it, inside the lock and on the logging thread.</summary>
     property OnLine: TLogLineEvent read FOnLine write FOnLine;
   end;
 
@@ -101,8 +103,8 @@ uses
   Winapi.Windows, // inline expansion of RenameFile/DeleteFile
   {$ENDIF}
   System.Classes,
-  System.DateUtils,
-  System.Math;
+  System.Math,
+  mvr.Core.Time;
 
 const
   scTimestampFormat = 'yyyy-mm-dd hh:nn:ss.zzz';
@@ -112,6 +114,19 @@ const
   cPendingIndex = 0;
   scExceptionFormat = '%s: %s (%s)';
   scLevelNames: array[TLogLevel] of string = ('DEBUG', 'INFO ', 'WARN ', 'ERROR');
+
+// Format that never raises: a wrong format string in a log call must not make the app fail.
+function FormatText(const AFormat: string; const AArgs: array of const): string;
+begin
+  try
+    Result := Format(AFormat, AArgs);
+  except
+    on E: Exception do
+    begin
+      Result := AFormat + ' [' + E.Message + ']';
+    end;
+  end;
+end;
 
 constructor TLogger.Create(const AFileName: string);
 begin
@@ -168,6 +183,7 @@ procedure TLogger.AppendLine(const ALine: string);
 var
   lStream: TFileStream;
   lBytes: TBytes;
+  lDir: string;
 begin
   lBytes := TEncoding.UTF8.GetBytes(ALine + sLineBreak);
   lStream := nil;
@@ -178,7 +194,12 @@ begin
     end
     else
     begin
-      ForceDirectories(ExtractFileDir(FFileName));
+      // A name without a folder is a file in the current one; ForceDirectories raises on ''.
+      lDir := ExtractFileDir(FFileName);
+      if lDir <> '' then
+      begin
+        ForceDirectories(lDir);
+      end;
       lStream := TFileStream.Create(FFileName, fmCreate or fmShareDenyWrite);
     end;
     lStream.Seek(0, soEnd);
@@ -197,7 +218,7 @@ begin
     exit;
   if FUseUtc then
   begin
-    lTime := FormatDateTime(scTimestampFormat, TTimeZone.Local.ToUniversalTime(Now)) + scUtcSuffix;
+    lTime := FormatDateTime(scTimestampFormat, NowUtc) + scUtcSuffix;
   end
   else
   begin
@@ -209,14 +230,21 @@ begin
     try
       RotateIfNeeded;
       AppendLine(lLine);
-      if Assigned(FOnLine) then
-      begin
-        FOnLine(ALevel, lLine);
-      end;
     except
       on E: System.SysUtils.Exception do
       begin
         // Deliberately ignored: a full or locked log file must not stop the app.
+      end;
+    end;
+    if Assigned(FOnLine) then
+    begin
+      try
+        FOnLine(ALevel, lLine);
+      except
+        on E: System.SysUtils.Exception do
+        begin
+          // Deliberately ignored: a failing listener must not stop the app either.
+        end;
       end;
     end;
   finally
@@ -231,7 +259,7 @@ end;
 
 procedure TLogger.Debug(const AFormat: string; const AArgs: array of const);
 begin
-  Log(TLogLevel.Debug, Format(AFormat, AArgs));
+  Log(TLogLevel.Debug, FormatText(AFormat, AArgs));
 end;
 
 procedure TLogger.Info(const AText: string);
@@ -241,7 +269,7 @@ end;
 
 procedure TLogger.Info(const AFormat: string; const AArgs: array of const);
 begin
-  Log(TLogLevel.Info, Format(AFormat, AArgs));
+  Log(TLogLevel.Info, FormatText(AFormat, AArgs));
 end;
 
 procedure TLogger.Warning(const AText: string);
@@ -251,7 +279,7 @@ end;
 
 procedure TLogger.Warning(const AFormat: string; const AArgs: array of const);
 begin
-  Log(TLogLevel.Warning, Format(AFormat, AArgs));
+  Log(TLogLevel.Warning, FormatText(AFormat, AArgs));
 end;
 
 procedure TLogger.Error(const AText: string);
@@ -261,7 +289,7 @@ end;
 
 procedure TLogger.Error(const AFormat: string; const AArgs: array of const);
 begin
-  Log(TLogLevel.Error, Format(AFormat, AArgs));
+  Log(TLogLevel.Error, FormatText(AFormat, AArgs));
 end;
 
 function TLogger.Clear: Boolean;

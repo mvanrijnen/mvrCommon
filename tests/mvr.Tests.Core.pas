@@ -48,6 +48,8 @@ type
     [Test]
     procedure AllowedDownloadUrls;
     [Test]
+    procedure DownloadUrlHostCannotBeFaked;
+    [Test]
     procedure IsDue;
   end;
 
@@ -76,6 +78,8 @@ type
     [Test]
     procedure SkipsHeaderAndEmptyTranslations;
     [Test]
+    procedure LanguageSwitchWhileAnotherThreadTranslates;
+    [Test]
     procedure UntranslatedTextIsReturnedUnchanged;
     [Test]
     procedure TranslatesStoredDesignerTexts;
@@ -90,6 +94,8 @@ type
     procedure ResetStartsOver;
     [Test]
     procedure RetryAfterWins;
+    [Test]
+    procedure JitterDiffersAndStaysBelowTheMaximum;
   end;
 
 implementation
@@ -249,6 +255,16 @@ begin
   Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('http://github.com/x'));
   Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://github.com.evil.example/x'));
   Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://evilgithubusercontent.com/x'));
+end;
+
+procedure TUpdateCheckTests.DownloadUrlHostCannotBeFaked;
+begin
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://evil.example?.githubusercontent.com'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://evil.example#.githubusercontent.com/x'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://evil.example\@github.com/x'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://user@github.com/x'));
+  Assert.IsFalse(TUpdateCheck.IsAllowedDownloadUrl('https://a.githubusercontent.com:8443/x'));
+  Assert.IsTrue(TUpdateCheck.IsAllowedDownloadUrl('https://GitHub.com/x'));
 end;
 
 procedure TUpdateCheckTests.IsDue;
@@ -505,6 +521,75 @@ begin
     lDelay := lBackoff.NextDelayMs;
     Assert.IsTrue((lDelay >= 800) and (lDelay <= 1200), 'jitter stays within 20 %');
   end;
+end;
+
+procedure TBackoffTests.JitterDiffersAndStaysBelowTheMaximum;
+var
+  lFirst: TBackoff;
+  lSecond: TBackoff;
+  lDelay: Cardinal;
+  lIsDifferent: Boolean;
+  i: Integer;
+begin
+  lFirst := TBackoff.Create(60000, 60000);
+  lSecond := TBackoff.Create(60000, 60000);
+  lIsDifferent := False;
+  for i := 1 to 50 do
+  begin
+    lDelay := lFirst.NextDelayMs;
+    Assert.IsTrue((lDelay >= 48000) and (lDelay <= 60000), 'within the jitter and the maximum');
+    if lDelay <> lSecond.NextDelayMs then
+    begin
+      lIsDifferent := True;
+    end;
+  end;
+  Assert.IsTrue(lIsDifferent, 'two backoffs do not run in step');
+end;
+
+procedure TLangTests.LanguageSwitchWhileAnotherThreadTranslates;
+const
+  scDutchText = 'Gestopt.';
+var
+  lThread: TThread;
+  lIsWrong: Boolean;
+  lUntil: UInt64;
+begin
+  lIsWrong := False;
+  lThread := TThread.CreateAnonymousThread(
+    procedure
+    var
+      lText: string;
+    begin
+      while not TThread.CheckTerminated do
+      begin
+        lText := _(scDutchText);
+        if (lText <> scDutchText) and (lText <> 'Stopped.') then
+        begin
+          lIsWrong := True;
+        end;
+      end;
+    end);
+  lThread.FreeOnTerminate := False;
+  try
+    lThread.Start;
+    lUntil := MonotonicMs + 300;
+    while MonotonicMs < lUntil do
+    begin
+      SetUiLanguage('en');
+      SetUiLanguage('nl');
+    end;
+    lThread.Terminate;
+    lThread.WaitFor;
+    Assert.IsNull(lThread.FatalException, 'the translating thread must not fail');
+    Assert.IsFalse(lIsWrong);
+    SetUiLanguage('en');
+    Assert.AreEqual('Stopped.', _(scDutchText));
+    Assert.AreEqual('en', UiLanguageCode);
+  finally
+    SetUiLanguage('nl');
+    lThread.Free;
+  end;
+  Assert.AreEqual(scDutchText, _(scDutchText));
 end;
 
 initialization

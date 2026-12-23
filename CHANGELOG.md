@@ -66,4 +66,20 @@ consuming project when it moves its submodule past it.
   `<name>.0.log`), the backups shift only when that worked (#46).
 - promote-stable.ps1 stops on every failing git command and verifies the commit it builds and promotes;
   `tests\promote-stable.test.ps1` tests it from `build.cmd` (#47).
-- DUnitX tests (128) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `THttpsClient`: every error has a text with its code (WinHTTP errors were empty), so an answer that breaks off after
+  status 200 is no longer ok; invalid UTF-8 is an error, not an exception (#48).
+- Template: make-release.ps1 passes the signing options by name; a settings.json that is not UTF-8 no longer stops the
+  app (#49).
+- `TConsoleHost`: no empty lines and no two seconds extra while stopping (#50).
+- `TAuthThrottle`: a trusted proxy is recognised in any notation (`::ffff:a.b.c.d`), and a port behind a forwarded hop
+  is dropped (#51).
+- `mvr.Core.Config`: a secret is shown as `***` in an error; `Single`, `Double` and `UInt64` are written with all digits
+  they need; a file that is not UTF-8 raises `EConfigError` with its name (#52).
+- `TLogger`: `OnLine` also gets a line that could not be written, `UseUtc` reads the UTC clock, a wrong format string is
+  logged instead of raised; `TLogger` and `TAtomicFile` accept a file name without a folder (#53).
+- `mvr.Core.Lang`: `_()` is safe in another thread during `SetUiLanguage` (#54).
+- `TWorkerRunner.WaitStartDone`: a worker that is already done counts as started (#55).
+- `TSingleInstance`: a first instance that runs as administrator is recognised (#56).
+- `TBackoff`: its own random seed, and the jitter stays below the maximum (#57).
+- `TUrl.Host` and `TUpdateCheck.IsAllowedDownloadUrl`: a query, fragment or backslash cannot fake the host (#58).
+- DUnitX tests (142) and `build.cmd` (Win64, Win32, Linux64 compile check).

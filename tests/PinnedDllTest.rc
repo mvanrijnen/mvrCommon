@@ -1,3 +1,4 @@
 // Test resources for TPinnedDllTests (mvr.Tests.Security): the same small file, plain and gzip-compressed.
 MVR_TEST_PINNED RCDATA "data\\pinned-test.bin"
 MVR_TEST_PINNED_GZ RCDATA "data\\pinned-test.bin.gz"
+MVR_LANG_EN RCDATA "..\\lang\\en.po"

@@ -87,6 +87,18 @@ begin
   ForceDirectories(Result);
 end;
 
+// The folder of a file about to be written; a name without a folder needs none (ForceDirectories raises on '').
+procedure EnsureFileDir(const AFileName: string);
+var
+  lDir: string;
+begin
+  lDir := ExtractFileDir(AFileName);
+  if lDir <> '' then
+  begin
+    ForceDirectories(lDir);
+  end;
+end;
+
 class procedure TAtomicFile.ReplaceFile(const ASource, ATarget: string);
 begin
   {$IFDEF MSWINDOWS}
@@ -105,7 +117,7 @@ var
   lTempFile: string;
   lStream: TFileStream;
 begin
-  ForceDirectories(ExtractFileDir(AFileName));
+  EnsureFileDir(AFileName);
   lTempFile := AFileName + scTempSuffix;
   try
     lStream := nil;
@@ -219,7 +231,7 @@ begin
   Result := not FileExists(ATarget) and FileExists(ASample);
   if Result then
   begin
-    ForceDirectories(ExtractFileDir(ATarget));
+    EnsureFileDir(ATarget);
     TFile.Copy(ASample, ATarget, False);
   end;
 end;

@@ -92,9 +92,11 @@ begin
     var
       lLine: string;
     begin
-      // Until DoShutDown: PopItem then returns something other than wrSignaled.
       while GQueue.PopItem(lLine) = wrSignaled do
       begin
+        // After DoShutDown an empty queue still gives wrSignaled, with an empty item; a queued line is never empty.
+        if GQueue.ShutDown and (lLine = '') then
+          break;
         Writeln(lLine);
         Flush(Output);
       end;
