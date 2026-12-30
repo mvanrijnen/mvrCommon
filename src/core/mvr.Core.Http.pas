@@ -1,0 +1,343 @@
+unit mvr.Core.Http;
+
+{ A small HTTP client for calling web APIs: GET with a total time limit, a size limit and safe redirects.
+  Cross-platform (System.Net.HttpClient: WinHTTP on Windows, libcurl on Linux, so the OS does the TLS).
+
+  Origin: written for AllArr; IPTVGateway (IPTV.Source.Http), CoinTrader (Bitvavo) and PostcodeX each have their own
+  THTTPClient wrapper.
+
+  - The time limit covers the whole call. ResponseTimeout of THTTPClient restarts with every block that comes in, so a
+    slow server could keep a thread busy forever.
+  - THTTPClient sends all headers again after a redirect, also to another host. Here the added headers (an API key)
+    go only to the host and scheme they were meant for, and https never falls back to http.
+  - Messages of EWebError name the host, never the URL: the query often contains a key.
+  - One TWebClient may be used from several threads once its properties and headers are set.
+  - Not for servers that send broken HTTP: WinHTTP refuses those (see IPTV.Source.Http). }
+
+interface
+
+uses
+  System.Generics.Collections,
+  System.SysUtils;
+
+type
+  {$SCOPEDENUMS ON}
+  /// <summary>Why a call gave no answer.</summary>
+  TWebFailure = (BadUrl, NoConnection, Timeout, TooLarge, BadRedirect);
+  {$SCOPEDENUMS OFF}
+
+  /// <summary>There is no usable answer. An HTTP status such as 404 is an answer and raises nothing.</summary>
+  EWebError = class(Exception)
+  private
+    FFailure: TWebFailure;
+  public
+    constructor Create(const AFailure: TWebFailure; const AMessage: string);
+    property Failure: TWebFailure read FFailure;
+  end;
+
+  /// <summary>The answer of a server.</summary>
+  TWebAnswer = record
+    StatusCode: Integer;
+    /// <summary>In lower case and without parameters, e.g. 'application/json'.</summary>
+    ContentType: string;
+    Body: TBytes;
+    /// <summary>The seconds of a Retry-After header; 0 without one.</summary>
+    RetryAfterSec: Integer;
+    /// <summary>Is the status 2xx?</summary>
+    function IsOk: Boolean;
+    /// <summary>The body as text: UTF-8 (with or without BOM), or Latin-1 when it is not valid UTF-8.</summary>
+    function Text: string;
+  end;
+
+  /// <summary>Gets data from web APIs.</summary>
+  TWebClient = class
+  public
+    const
+      cDefaultTimeoutMs = 15000;
+      cDefaultMaxBytes = 16 * 1024 * 1024;
+      cMaxRedirects = 5;
+  private
+    FHeaders: TList<TPair<string, string>>;
+    FUserAgent: string;
+    FTimeoutMs: Integer;
+    FMaxBytes: Int64;
+    function GetOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
+      out ALocation: string): TWebAnswer;
+  public
+    /// <summary>AUserAgent identifies the program, e.g. 'AllArr/1.0'.</summary>
+    constructor Create(const AUserAgent: string);
+    destructor Destroy; override;
+    /// <summary>Sends this header with every call, but not to another host after a redirect.</summary>
+    procedure AddHeader(const AName, AValue: string);
+    /// <summary>Gets AUrl (http or https). EWebError without an answer.</summary>
+    function Get(const AUrl: string): TWebAnswer;
+    /// <summary>AText percent-encoded for a path segment or a query value.</summary>
+    class function Encode(const AText: string): string; static;
+    /// <summary>AUrl with AName=AValue added to its query.</summary>
+    class function AddQuery(const AUrl, AName, AValue: string): string; static;
+    /// <summary>Time limit for the whole call, redirects included.</summary>
+    property TimeoutMs: Integer read FTimeoutMs write FTimeoutMs;
+    /// <summary>A larger body is refused.</summary>
+    property MaxBytes: Int64 read FMaxBytes write FMaxBytes;
+  end;
+
+implementation
+
+uses
+  System.Classes,
+  System.Math,
+  System.Net.HttpClient,
+  System.Net.URLClient,
+  mvr.Core.Time;
+
+const
+  scHttp = 'http';
+  scHttps = 'https';
+  scHeaderLocation = 'Location';
+  scHeaderRetryAfter = 'Retry-After';
+  cStatusOkMin = 200;
+  cStatusOkMax = 299;
+  cCodePageLatin1 = 28591;
+  cUnreserved = ['A' .. 'Z', 'a' .. 'z', '0' .. '9', '-', '.', '_', '~'];
+
+resourcestring
+  rsBadUrl = 'The address is not a valid http or https address';
+  rsNoConnection = 'No connection to %s: %s';
+  rsTimeout = '%s did not answer within %d seconds';
+  rsTooLarge = 'The answer of %s is too large';
+  rsBadRedirect = '%s redirects to an address that is not allowed';
+  rsTooManyRedirects = '%s redirects too often';
+
+function ParseUrl(const AUrl: string): TURI;
+begin
+  try
+    Result := TURI.Create(AUrl);
+  except
+    on E: ENetURIException do
+      raise EWebError.Create(TWebFailure.BadUrl, rsBadUrl);
+  end;
+  if (Result.Host = '') or not (SameText(Result.Scheme, scHttp) or SameText(Result.Scheme, scHttps)) then
+    raise EWebError.Create(TWebFailure.BadUrl, rsBadUrl);
+end;
+
+function IsRedirect(const AStatusCode: Integer): Boolean;
+begin
+  case AStatusCode of
+    301, 302, 303, 307, 308:
+      Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+{ EWebError }
+
+constructor EWebError.Create(const AFailure: TWebFailure; const AMessage: string);
+begin
+  inherited Create(AMessage);
+  FFailure := AFailure;
+end;
+
+{ TWebAnswer }
+
+function TWebAnswer.IsOk: Boolean;
+begin
+  Result := (StatusCode >= cStatusOkMin) and (StatusCode <= cStatusOkMax);
+end;
+
+function TWebAnswer.Text: string;
+var
+  lStart: Integer;
+  lEncoding: TEncoding;
+begin
+  lStart := 0;
+  if (Length(Body) >= 3) and (Body[0] = $EF) and (Body[1] = $BB) and (Body[2] = $BF) then
+  begin
+    lStart := 3;
+  end;
+  try
+    Result := TEncoding.UTF8.GetString(Body, lStart, Length(Body) - lStart);
+  except
+    on E: EEncodingError do
+    begin
+      // The RTL raises on invalid UTF-8 instead of replacing it.
+      lEncoding := TEncoding.GetEncoding(cCodePageLatin1);
+      try
+        Result := lEncoding.GetString(Body);
+      finally
+        FreeAndNil(lEncoding);
+      end;
+    end;
+  end;
+end;
+
+{ TWebClient }
+
+constructor TWebClient.Create(const AUserAgent: string);
+begin
+  inherited Create;
+  FHeaders := TList<TPair<string, string>>.Create;
+  FUserAgent := AUserAgent;
+  FTimeoutMs := cDefaultTimeoutMs;
+  FMaxBytes := cDefaultMaxBytes;
+end;
+
+destructor TWebClient.Destroy;
+begin
+  FreeAndNil(FHeaders);
+  inherited;
+end;
+
+procedure TWebClient.AddHeader(const AName, AValue: string);
+begin
+  FHeaders.Add(TPair<string, string>.Create(AName, AValue));
+end;
+
+class function TWebClient.Encode(const AText: string): string;
+var
+  lByte: Byte;
+begin
+  Result := '';
+  for lByte in TEncoding.UTF8.GetBytes(AText) do
+  begin
+    if AnsiChar(lByte) in cUnreserved then
+    begin
+      Result := Result + Char(lByte);
+    end
+    else
+    begin
+      Result := Result + '%' + IntToHex(lByte, 2);
+    end;
+  end;
+end;
+
+class function TWebClient.AddQuery(const AUrl, AName, AValue: string): string;
+begin
+  if AUrl.Contains('?') then
+  begin
+    Result := AUrl + '&';
+  end
+  else
+  begin
+    Result := AUrl + '?';
+  end;
+  Result := Result + Encode(AName) + '=' + Encode(AValue);
+end;
+
+function TWebClient.GetOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
+  out ALocation: string): TWebAnswer;
+var
+  lClient: THTTPClient;
+  lStream: TBytesStream;
+  lResponse: IHTTPResponse;
+  lHeaders: TNetHeaders;
+  lHeader: TPair<string, string>;
+  lHost: string;
+  lRemainingMs: Integer;
+  lIsLate: Boolean;
+  lIsTooLarge: Boolean;
+  lMaxBytes: Int64;
+begin
+  Result := Default(TWebAnswer);
+  ALocation := '';
+  lHost := ParseUrl(AUrl).Host;
+  lRemainingMs := Integer(ADeadlineMs - Int64(MonotonicMs));
+  if lRemainingMs <= 0 then
+    raise EWebError.Create(TWebFailure.Timeout, Format(rsTimeout, [lHost, Ceil(FTimeoutMs / MSecsPerSec)]));
+  lHeaders := [];
+  if AWithHeaders then
+  begin
+    for lHeader in FHeaders do
+    begin
+      lHeaders := lHeaders + [TNetHeader.Create(lHeader.Key, lHeader.Value)];
+    end;
+  end;
+  lIsLate := False;
+  lIsTooLarge := False;
+  lMaxBytes := FMaxBytes;
+  lStream := nil;
+  lClient := THTTPClient.Create;
+  try
+    lStream := TBytesStream.Create;
+    lClient.UserAgent := FUserAgent;
+    lClient.HandleRedirects := False;
+    lClient.AllowCookies := False;
+    lClient.ConnectionTimeout := lRemainingMs;
+    lClient.SendTimeout := lRemainingMs;
+    lClient.ResponseTimeout := lRemainingMs;
+    lClient.ReceiveDataCallBack :=
+      procedure(const ASender: TObject; AContentLength, AReadCount: Int64; var AAbort: Boolean)
+      begin
+        lIsTooLarge := lIsTooLarge or (AReadCount > lMaxBytes) or (AContentLength > lMaxBytes);
+        lIsLate := lIsLate or (Int64(MonotonicMs) > ADeadlineMs);
+        AAbort := lIsTooLarge or lIsLate;
+      end;
+    try
+      lResponse := lClient.Get(AUrl, lStream, lHeaders);
+    except
+      on E: Exception do
+      begin
+        // An abort from the callback can surface as an exception too.
+        if not lIsTooLarge then
+        begin
+          if lIsLate or (Int64(MonotonicMs) >= ADeadlineMs) then
+            raise EWebError.Create(TWebFailure.Timeout, Format(rsTimeout, [lHost, Ceil(FTimeoutMs / MSecsPerSec)]));
+          raise EWebError.Create(TWebFailure.NoConnection,
+            Format(rsNoConnection, [lHost, E.Message.Replace(AUrl, lHost)]));
+        end;
+      end;
+    end;
+    if lIsTooLarge or (lStream.Size > lMaxBytes) then
+      raise EWebError.Create(TWebFailure.TooLarge, Format(rsTooLarge, [lHost]));
+    if lIsLate then
+      raise EWebError.Create(TWebFailure.Timeout, Format(rsTimeout, [lHost, Ceil(FTimeoutMs / MSecsPerSec)]));
+    Result.StatusCode := lResponse.StatusCode;
+    Result.ContentType := (lResponse.MimeType + ';').Split([';'])[0].Trim.ToLower;
+    Result.RetryAfterSec := Max(StrToIntDef(lResponse.HeaderValue[scHeaderRetryAfter], 0), 0);
+    Result.Body := Copy(lStream.Bytes, 0, lStream.Size);
+    ALocation := lResponse.HeaderValue[scHeaderLocation];
+  finally
+    lResponse := nil;
+    FreeAndNil(lClient);
+    FreeAndNil(lStream);
+  end;
+end;
+
+function TWebClient.Get(const AUrl: string): TWebAnswer;
+var
+  lStart: TURI;
+  lCurrent: TURI;
+  lNext: TURI;
+  lUrl: string;
+  lLocation: string;
+  lDeadlineMs: Int64;
+  lIsSameHost: Boolean;
+  i: Integer;
+begin
+  lDeadlineMs := Int64(MonotonicMs) + FTimeoutMs;
+  lUrl := AUrl;
+  lStart := ParseUrl(lUrl);
+  lCurrent := lStart;
+  lIsSameHost := True;
+  for i := 0 to cMaxRedirects do
+  begin
+    Result := GetOnce(lUrl, lIsSameHost, lDeadlineMs, lLocation);
+    if not IsRedirect(Result.StatusCode) or (lLocation = '') then
+      exit;
+    try
+      lUrl := TURI.PathRelativeToAbs(lLocation, lCurrent);
+      lNext := ParseUrl(lUrl);
+    except
+      on E: Exception do
+        raise EWebError.Create(TWebFailure.BadRedirect, Format(rsBadRedirect, [lCurrent.Host]));
+    end;
+    if SameText(lCurrent.Scheme, scHttps) and not SameText(lNext.Scheme, scHttps) then
+      raise EWebError.Create(TWebFailure.BadRedirect, Format(rsBadRedirect, [lCurrent.Host]));
+    lIsSameHost := lIsSameHost and SameText(lNext.Host, lStart.Host) and (lNext.Port = lStart.Port) and
+      SameText(lNext.Scheme, lStart.Scheme);
+    lCurrent := lNext;
+  end;
+  raise EWebError.Create(TWebFailure.BadRedirect, Format(rsTooManyRedirects, [lStart.Host]));
+end;
+
+end.

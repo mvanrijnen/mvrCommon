@@ -98,4 +98,6 @@ consuming project when it moves its submodule past it.
 - New unit `mvr.Core.ConsoleHost`: `TConsoleHost` also runs on Linux (SIGTERM and SIGINT), with `InstallStopHandler`
   for the time before `Run`; `mvr.Win.ConsoleHost` stays as an alias (#66).
 - New unit `mvr.Core.Web`: `TWebHelper` with MIME types, the bearer token of a header and a nesting limit for JSON (#67).
-- DUnitX tests (168) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- New unit `mvr.Core.Http`: `TWebClient`, a GET for web APIs with a total time limit, a size limit, and redirects that do
+  not take API keys to another host (#69).
+- DUnitX tests (179) and `build.cmd` (Win64, Win32, Linux64 compile check).
