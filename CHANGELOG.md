@@ -100,4 +100,5 @@ consuming project when it moves its submodule past it.
 - New unit `mvr.Core.Web`: `TWebHelper` with MIME types, the bearer token of a header and a nesting limit for JSON (#67).
 - New unit `mvr.Core.Http`: `TWebClient`, a GET for web APIs with a total time limit, a size limit, and redirects that do
   not take API keys to another host (#69).
-- DUnitX tests (179) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- New unit `mvr.Core.Xml`: a small, safe XML reader without COM; `mvr.Core.Time` also reads RFC 822 dates (#70).
+- DUnitX tests (201) and `build.cmd` (Win64, Win32, Linux64 compile check).

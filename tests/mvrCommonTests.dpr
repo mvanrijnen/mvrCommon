@@ -31,6 +31,7 @@ uses
   mvr.Core.Http,
   mvr.Core.Web,
   mvr.Core.Worker,
+  mvr.Core.Xml,
   {$IFDEF MSWINDOWS}
   mvr.Win.Autostart,
   mvr.Win.ConsoleHost,
@@ -49,6 +50,7 @@ uses
   mvr.Tests.ConsoleHost in 'mvr.Tests.ConsoleHost.pas',
   mvr.Tests.Paths in 'mvr.Tests.Paths.pas',
   mvr.Tests.Web in 'mvr.Tests.Web.pas',
+  mvr.Tests.Xml in 'mvr.Tests.Xml.pas',
   mvr.Tests.Http in 'mvr.Tests.Http.pas',
   mvr.Tests.Security in 'mvr.Tests.Security.pas',
   mvr.Tests.Runtime in 'mvr.Tests.Runtime.pas';

@@ -29,6 +29,10 @@ msgstr "answer too large"
 msgid "De systeemgenerator voor willekeurige getallen faalde (%s)."
 msgstr "The system random number generator failed (%s)."
 
+#: mvr.Core.Xml
+msgid "De XML is te diep genest"
+msgstr "The XML is nested too deeply"
+
 #: mvr.Win.Http
 msgid "doorverwezen naar een onbekende server"
 msgstr "redirected to an unknown server"
@@ -121,6 +125,10 @@ msgstr "Invalid number of PBKDF2 iterations: %d (at least 1)."
 msgid "ongeldige waarde \"%s\" (verwacht: %s)"
 msgstr "invalid value \"%s\" (expected: %s)"
 
+#: mvr.Core.Xml
+msgid "Ongeldige XML bij teken %d"
+msgstr "Invalid XML at character %d"
+
 #: mvr.Core.Paths
 msgid "Pad hangt af van de huidige schijf of map: %s"
 msgstr "Path depends on the current drive or folder: %s"
@@ -172,3 +180,7 @@ msgstr "expected a section (keys with values)"
 #: mvr.Core.Config
 msgid "waarde %s valt buiten %s..%s"
 msgstr "value %s is outside %s..%s"
+
+#: mvr.Core.Xml
+msgid "XML met een DOCTYPE wordt geweigerd"
+msgstr "XML with a DOCTYPE is refused"
