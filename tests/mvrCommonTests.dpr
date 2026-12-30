@@ -17,11 +17,13 @@ uses
   mvr.Core.Backoff,
   mvr.Core.CallbackGuard,
   mvr.Core.Config,
+  mvr.Core.ConsoleHost,
   mvr.Core.Crypto,
   mvr.Core.Files,
   mvr.Core.Lang,
   mvr.Core.Log,
   mvr.Core.LogRing,
+  mvr.Core.Paths,
   mvr.Core.Time,
   mvr.Core.UpdateCheck,
   mvr.Core.Url,
@@ -42,6 +44,8 @@ uses
   {$ENDIF}
   mvr.Tests.Core in 'mvr.Tests.Core.pas',
   mvr.Tests.Config in 'mvr.Tests.Config.pas',
+  mvr.Tests.ConsoleHost in 'mvr.Tests.ConsoleHost.pas',
+  mvr.Tests.Paths in 'mvr.Tests.Paths.pas',
   mvr.Tests.Security in 'mvr.Tests.Security.pas',
   mvr.Tests.Runtime in 'mvr.Tests.Runtime.pas';
 

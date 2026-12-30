@@ -61,6 +61,6 @@ released and maintained. A project's own `CLAUDE.md` may add to them.
 - Desktop apps put `mvr.Win.DllSearch` first in the dpr, load their own DLLs only hash-pinned (`mvr.Win.PinnedDll`)
   and warn when started from the Downloads folder.
 - Services follow "one core + thin hosts": a `TWorkerRunner` owns the app; the Windows service, console daemon and
-  VCL dev host only start and stop it (`mvr.Win.ConsoleHost` for the console).
+  VCL dev host only start and stop it (`mvr.Core.ConsoleHost` for the console).
 - Background work never touches the UI directly: `TThread.Queue` guarded by an `ICallbackGuard`.
 - A URL from outside is only opened when it is a safe https URL (`TShellHelper.OpenHttpsUrl`).

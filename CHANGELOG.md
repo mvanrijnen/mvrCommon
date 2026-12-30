@@ -93,4 +93,8 @@ consuming project when it moves its submodule past it.
 - `TAtomicFile` writes to `<file>.part` instead of `<file>.tmp`; `RecoverInterruptedSave` never uses that possibly
   incomplete file and still takes over a `.tmp` of an older version (#61).
 - `TLogRing.Since` gives all lines for a number from before a restart (#62).
-- DUnitX tests (147) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- New unit `mvr.Core.Paths`: Windows and Unix paths by the rules of a given style, and `TPathMapper` for paths between
+  systems (#65).
+- New unit `mvr.Core.ConsoleHost`: `TConsoleHost` also runs on Linux (SIGTERM and SIGINT), with `InstallStopHandler`
+  for the time before `Run`; `mvr.Win.ConsoleHost` stays as an alias (#66).
+- DUnitX tests (164) and `build.cmd` (Win64, Win32, Linux64 compile check).

@@ -21,6 +21,8 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 | `mvr.Core.Worker` | `TWorkerRunner` (abstract `Startup`/`Shutdown`, optional `Run`; `WaitForStop`, `StopRequested`, `SignalStop`, `StopAndWait`, `WaitStartDone`, `State`, `LastError`, `OnStateChanged`), `TWorkerState` | `TAppRunner` in CoinTrader and IPTVGateway |
 | `mvr.Core.Config` | `TConfig` (`LoadFromFile`/`LoadFromString`/`Load(node)`, `SaveToFile`/`SaveToString`/`ToDocument`, `RegisterType` for exact or project types, `ParseFile`/`ParseText`, `LoadDocument`/`ReadSecretsFile` for secrets, `ToJson`, `ConvertJsonFile`), attributes `ConfigKey`, `ConfigRequired`, `ConfigIgnore`, `ConfigComment`, `ConfigAllowUnknown`, `EConfigError` (with `Path`). Maps the properties of a class onto a YAML file through RTTI; strict; secrets stay out of the config: `${name}` comes from `secrets.txt` next to it (`name: value` lines) or from the file named by a top-level `secrets:` key; built on [VSoft.YAML](https://github.com/VSoftTechnologies/VSoft.YAML) (Apache-2.0, vendored in `3thParty\VSoft.YAML`; extra search path, see `3thParty\DEPENDENCIES.md`) | the hand-written JSON config reader of `CoinTrader.App.Config` |
 | `mvr.Core.CallbackGuard` | `ICallbackGuard` (`IsValid`, `Invalidate`), `NewCallbackGuard` | `IRdcCallbackGuard` (RDCManagerX), `TCallbackGuard` (DesktopIconKeeper) |
+| `mvr.Core.Paths` | `TOsPath` (`DetectStyle`, `Normalize`, `Combine`, `FileName`, `Folder`, `IsSame`, `IsInside`, all by the rules of a given `TPathStyle` Windows/Unix instead of the running system), `TPathMapper` (`Add`, `TryMap`, `TryMapBack`: paths between systems by prefix), `EPathError` | new (AllArr) |
+| `mvr.Core.ConsoleHost` | `TConsoleHost.Run(Worker, Banner)` (Windows: Ctrl+C/close/logoff/shutdown, QuickEdit off; Linux: SIGTERM/SIGINT; queued console writer, exit code), `InstallStopHandler`, `WriteLine`, `DisableQuickEdit`, `IsStopRequested` | `CoinTraderConsole.dpr`, the IPTV console daemon |
 
 ## src/win: Windows only
 
@@ -35,7 +37,7 @@ Every unit has a header comment with its rules and `///` docs on each public dec
 | `mvr.Win.SingleInstance` | `TSingleInstance` (`IsFirst`, `SignalFirst`, `ActivateMessage`) | ad-hoc mutexes |
 | `mvr.Win.StackTrace` | `TStackTrace` (`Install`: exceptions carry their call stack in `E.StackTrace`; `AddressText` = module+$offset for the .map; `ExceptionText(Context, E)` for a log line) | `TRdcLog` (RDCManagerX) |
 | `mvr.Win.Shell` | `TShellHelper` (`OpenHttpsUrl` with safety check, `OpenFile`, `ShowInExplorer`, `DownloadsFolder`, `IsRunningFromDownloads`) | `RdcOpenAuthUrl`, `WarnIfStartedFromDownloads`, ShellExecute calls |
-| `mvr.Win.ConsoleHost` | `TConsoleHost.Run(Worker, Banner)` (Ctrl+C/close/logoff/shutdown, QuickEdit off, queued console writer, exit code), `WriteLine`, `DisableQuickEdit`, `IsStopRequested` | `CoinTraderConsole.dpr`, the IPTV console daemon |
+| `mvr.Win.ConsoleHost` | The old name of `mvr.Core.ConsoleHost`; new code uses that one. | |
 | `mvr.Win.EventLog` | `TEventLogWriter` (`Write(Level, Text)` to the Application log) | `TService.LogMessage` use in IPTVGateway |
 
 ## src/ui: VCL

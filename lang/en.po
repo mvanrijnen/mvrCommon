@@ -53,11 +53,11 @@ msgstr "secret \"%s\" is not in %s"
 msgid "geheimenbestand %s bestaat niet"
 msgstr "secrets file %s does not exist"
 
-#: mvr.Win.ConsoleHost
+#: mvr.Core.ConsoleHost
 msgid "Gestopt na een fout: %s"
 msgstr "Stopped after an error: %s"
 
-#: mvr.Win.ConsoleHost
+#: mvr.Core.ConsoleHost
 msgid "Gestopt."
 msgstr "Stopped."
 
@@ -72,6 +72,10 @@ msgstr "Cannot open registry key HKCU\\%s."
 #: mvr.Core.Config
 msgid "klasse %s heeft geen constructor Create zonder parameters"
 msgstr "class %s has no constructor Create without parameters"
+
+#: mvr.Core.Paths
+msgid "Naam kan niet op Windows: %s"
+msgstr "Name is not possible on Windows: %s"
 
 #: mvr.Core.Config
 msgid "object van %s.%s ontbreekt; maak het aan in de constructor"
@@ -92,6 +96,18 @@ msgstr "Invalid number of PBKDF2 iterations: %d (at least 1)."
 #: mvr.Core.Config
 msgid "ongeldige waarde \"%s\" (verwacht: %s)"
 msgstr "invalid value \"%s\" (expected: %s)"
+
+#: mvr.Core.Paths
+msgid "Pad hangt af van de huidige schijf of map: %s"
+msgstr "Path depends on the current drive or folder: %s"
+
+#: mvr.Core.Paths
+msgid "Pad is niet absoluut: %s"
+msgstr "Path is not absolute: %s"
+
+#: mvr.Core.Paths
+msgid "Pad valt buiten de map: %s"
+msgstr "Path is outside the folder: %s"
 
 #: mvr.Core.Config
 msgid "regel %d: geheim \"%s\" staat er al"
