@@ -36,6 +36,10 @@ type
     procedure SeedFileOnlyOnce;
     [Test]
     procedure FileNameWithoutFolder;
+    [Test]
+    procedure MoverMovesAndCopies;
+    [Test]
+    procedure MoverStopsWithoutATarget;
   end;
 
   [TestFixture]
@@ -173,6 +177,57 @@ begin
       TAtomicFile.WriteText(lFile, 'x');
     end);
   Assert.IsFalse(FileExists(lFile + TAtomicFile.scTempSuffix));
+end;
+
+procedure TFilesTests.MoverMovesAndCopies;
+var
+  lSource: string;
+  lTarget: string;
+  lCopy: string;
+  lLast: Int64;
+begin
+  lSource := TPath.Combine(FDir, 'large.bin');
+  lTarget := TPath.Combine(TPath.Combine(FDir, 'new'), 'moved.bin');
+  lCopy := TPath.Combine(TPath.Combine(FDir, 'other'), 'copy.bin');
+  TFile.WriteAllText(lSource, StringOfChar('x', 3000000));
+  Assert.IsTrue(TFileMover.Move(lSource, lTarget));
+  Assert.IsFalse(FileExists(lSource));
+  lLast := 0;
+  Assert.IsTrue(TFileMover.Copy(lTarget, lCopy,
+    function(const ACopied, ATotal: Int64): Boolean
+    begin
+      Assert.IsTrue(ACopied > lLast);
+      Assert.AreEqual(Int64(3000000), ATotal);
+      lLast := ACopied;
+      Result := True;
+    end));
+  Assert.AreEqual(Int64(3000000), lLast);
+  Assert.IsTrue(FileExists(lTarget));
+  Assert.AreEqual(TFile.ReadAllText(lTarget), TFile.ReadAllText(lCopy));
+  Assert.WillRaise(
+    procedure
+    begin
+      TFileMover.Move(lSource, lCopy);
+    end, EOSError);
+  Assert.IsTrue(FileExists(lCopy));
+end;
+
+procedure TFilesTests.MoverStopsWithoutATarget;
+var
+  lSource: string;
+  lTarget: string;
+begin
+  lSource := TPath.Combine(FDir, 'large.bin');
+  lTarget := TPath.Combine(FDir, 'target.bin');
+  TFile.WriteAllText(lSource, StringOfChar('x', 3000000));
+  Assert.IsFalse(TFileMover.Copy(lSource, lTarget,
+    function(const ACopied, ATotal: Int64): Boolean
+    begin
+      Result := False;
+    end));
+  Assert.IsFalse(FileExists(lTarget));
+  Assert.IsFalse(FileExists(lTarget + TFileMover.scPartSuffix));
+  Assert.IsTrue(FileExists(lSource));
 end;
 
 procedure TFilesTests.RecoverTakesOverOrphanTemp;

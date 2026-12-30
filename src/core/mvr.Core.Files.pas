@@ -13,7 +13,10 @@ unit mvr.Core.Files;
   <file>.tmp, and some older apps deleted the target before the rename; RecoverInterruptedSave still takes over
   such a .tmp. On POSIX the new file and the .bak get the access rights (mode) of the file they come from, before
   anything is written to them; on Windows it gets those of its folder (see mvr.Win.FolderSecurity for a
-  folder with secrets). }
+  folder with secrets).
+
+  TFileMover is for large files, which TAtomicFile would read into memory. A rename only works within one volume, and in
+  Docker every mount is one, even two folders of the same disk. }
 
 interface
 
@@ -41,6 +44,23 @@ type
     class function RecoverInterruptedSave(const AFileName: string): Boolean; static;
     /// <summary>Replaces ATarget by ASource in one rename (ASource disappears).</summary>
     class procedure ReplaceFile(const ASource, ATarget: string); static;
+  end;
+
+  /// <summary>Called while a large file is copied, from 0 to ATotal bytes. Return False to stop.</summary>
+  TCopyProgress = reference to function(const ACopied, ATotal: Int64): Boolean;
+
+  /// <summary>Moves and copies large files, also to another volume. The target only appears when it is complete; until
+  /// then there is a &lt;target&gt;.part. Missing folders of the target are created. An existing target is replaced, so check
+  /// that first. An error is an EOSError or EStreamError, and leaves the source as it was.</summary>
+  TFileMover = class
+  public
+    const
+      scPartSuffix = '.part';
+    /// <summary>Copies a file. False when AOnProgress stopped it; there is no target then.</summary>
+    class function Copy(const ASource, ATarget: string; const AOnProgress: TCopyProgress = nil): Boolean; static;
+    /// <summary>Moves a file: a rename, or else a copy after which the source is deleted. A source that cannot be
+    /// deleted then stays, without an error. False when AOnProgress stopped it.</summary>
+    class function Move(const ASource, ATarget: string; const AOnProgress: TCopyProgress = nil): Boolean; static;
   end;
 
   /// <summary>Standard folders of an app; every function creates the folder when it does not exist.</summary>
@@ -90,6 +110,7 @@ const
   scPosixVarLib = '/var/lib';
   cPosixRightsMask = $0FFF; // the permission bits of st_mode
   cPosixOwnerOnly = S_IRUSR or S_IWUSR;
+  cPosixEveryone = S_IRUSR or S_IWUSR or S_IRGRP or S_IWGRP or S_IROTH or S_IWOTH;
   {$ENDIF}
 
 function EnsureDir(const APath: string): string;
@@ -249,6 +270,93 @@ begin
   end;
   ReplaceFile(lTempFile, AFileName);
   Result := True;
+end;
+
+{ TFileMover }
+
+class function TFileMover.Copy(const ASource, ATarget: string; const AOnProgress: TCopyProgress): Boolean;
+const
+  cBufferBytes = 1024 * 1024;
+var
+  lSource: TFileStream;
+  lTarget: TFileStream;
+  lBuffer: TBytes;
+  lPart: string;
+  lCopied: Int64;
+  lTotal: Int64;
+  lCount: Integer;
+begin
+  EnsureFileDir(ATarget);
+  lPart := ATarget + scPartSuffix;
+  Result := True;
+  lTarget := nil;
+  lSource := TFileStream.Create(ASource, fmOpenRead or fmShareDenyWrite);
+  try
+    try
+      {$IFDEF POSIX}
+      // Everyone, as far as the umask of the process allows: the user decides, not this unit.
+      lTarget := TFileStream.Create(lPart, fmCreate or fmShareExclusive, cPosixEveryone);
+      {$ELSE}
+      lTarget := TFileStream.Create(lPart, fmCreate or fmShareExclusive);
+      {$ENDIF}
+      SetLength(lBuffer, cBufferBytes);
+      lTotal := lSource.Size;
+      lCopied := 0;
+      while Result and (lCopied < lTotal) do
+      begin
+        lCount := lSource.Read(lBuffer[0], cBufferBytes);
+        if lCount <= 0 then
+          raise EReadError.Create(ASource);
+        lTarget.WriteBuffer(lBuffer[0], lCount);
+        Inc(lCopied, lCount);
+        Result := not Assigned(AOnProgress) or AOnProgress(lCopied, lTotal);
+      end;
+      if Result then
+      begin
+        // On the disk before the source may go; a network share only now reports that it is full.
+        {$IFDEF MSWINDOWS}
+        if not FlushFileBuffers(lTarget.Handle) then
+          RaiseLastOSError;
+        {$ELSE}
+        if fsync(lTarget.Handle) <> 0 then
+          RaiseLastOSError;
+        {$ENDIF}
+      end;
+    finally
+      FreeAndNil(lTarget);
+      FreeAndNil(lSource);
+    end;
+    if Result then
+    begin
+      TAtomicFile.ReplaceFile(lPart, ATarget);
+    end
+    else
+    begin
+      System.SysUtils.DeleteFile(lPart);
+    end;
+  except
+    System.SysUtils.DeleteFile(lPart);
+    raise;
+  end;
+end;
+
+class function TFileMover.Move(const ASource, ATarget: string; const AOnProgress: TCopyProgress): Boolean;
+begin
+  EnsureFileDir(ATarget);
+  // Any failure leads to the copy: whether it was the volume differs per system, and the copy reports a real problem.
+  try
+    TAtomicFile.ReplaceFile(ASource, ATarget);
+    exit(True);
+  except
+    on EOSError do
+      if not FileExists(ASource) then
+        raise;
+  end;
+  Result := Copy(ASource, ATarget, AOnProgress);
+  if Result then
+  begin
+    System.SysUtils.DeleteFile(ASource);
+  end;
 end;
 
 class function TAppPaths.ExeDir: string;
