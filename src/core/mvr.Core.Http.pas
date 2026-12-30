@@ -30,9 +30,16 @@ type
   EWebError = class(Exception)
   private
     FFailure: TWebFailure;
+    FHost: string;
+    FDetail: string;
   public
-    constructor Create(const AFailure: TWebFailure; const AMessage: string);
+    constructor Create(const AFailure: TWebFailure; const AMessage: string; const AHost: string = '';
+      const ADetail: string = '');
     property Failure: TWebFailure read FFailure;
+    /// <summary>The host that was called, for a message of your own; '' for BadUrl.</summary>
+    property Host: string read FHost;
+    /// <summary>What the system said about a failed connection.</summary>
+    property Detail: string read FDetail;
   end;
 
   /// <summary>The answer of a server.</summary>
@@ -63,6 +70,7 @@ type
     FMaxBytes: Int64;
     function GetOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
       out ALocation: string): TWebAnswer;
+    function TimeoutText(const AHost: string): string;
   public
     /// <summary>AUserAgent identifies the program, e.g. 'AllArr/1.0'.</summary>
     constructor Create(const AUserAgent: string);
@@ -88,6 +96,7 @@ uses
   System.Math,
   System.Net.HttpClient,
   System.Net.URLClient,
+  mvr.Core.Lang,
   mvr.Core.Time;
 
 const
@@ -101,12 +110,12 @@ const
   cUnreserved = ['A' .. 'Z', 'a' .. 'z', '0' .. '9', '-', '.', '_', '~'];
 
 resourcestring
-  rsBadUrl = 'The address is not a valid http or https address';
-  rsNoConnection = 'No connection to %s: %s';
-  rsTimeout = '%s did not answer within %d seconds';
-  rsTooLarge = 'The answer of %s is too large';
-  rsBadRedirect = '%s redirects to an address that is not allowed';
-  rsTooManyRedirects = '%s redirects too often';
+  rsBadUrl = 'Het adres is geen geldig http- of https-adres';
+  rsNoConnection = 'Geen verbinding met %s: %s';
+  rsTimeout = '%s antwoordde niet binnen %d seconden';
+  rsTooLarge = 'Het antwoord van %s is te groot';
+  rsBadRedirect = '%s verwijst door naar een adres dat niet mag';
+  rsTooManyRedirects = '%s verwijst te vaak door';
 
 function ParseUrl(const AUrl: string): TURI;
 begin
@@ -114,10 +123,10 @@ begin
     Result := TURI.Create(AUrl);
   except
     on E: ENetURIException do
-      raise EWebError.Create(TWebFailure.BadUrl, rsBadUrl);
+      raise EWebError.Create(TWebFailure.BadUrl, _(rsBadUrl));
   end;
   if (Result.Host = '') or not (SameText(Result.Scheme, scHttp) or SameText(Result.Scheme, scHttps)) then
-    raise EWebError.Create(TWebFailure.BadUrl, rsBadUrl);
+    raise EWebError.Create(TWebFailure.BadUrl, _(rsBadUrl));
 end;
 
 function IsRedirect(const AStatusCode: Integer): Boolean;
@@ -132,10 +141,12 @@ end;
 
 { EWebError }
 
-constructor EWebError.Create(const AFailure: TWebFailure; const AMessage: string);
+constructor EWebError.Create(const AFailure: TWebFailure; const AMessage, AHost, ADetail: string);
 begin
   inherited Create(AMessage);
   FFailure := AFailure;
+  FHost := AHost;
+  FDetail := ADetail;
 end;
 
 { TWebAnswer }
@@ -224,6 +235,11 @@ begin
   Result := Result + Encode(AName) + '=' + Encode(AValue);
 end;
 
+function TWebClient.TimeoutText(const AHost: string): string;
+begin
+  Result := Format(_(rsTimeout), [AHost, Ceil(FTimeoutMs / MSecsPerSec)]);
+end;
+
 function TWebClient.GetOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
   out ALocation: string): TWebAnswer;
 var
@@ -233,6 +249,7 @@ var
   lHeaders: TNetHeaders;
   lHeader: TPair<string, string>;
   lHost: string;
+  lDetail: string;
   lRemainingMs: Integer;
   lIsLate: Boolean;
   lIsTooLarge: Boolean;
@@ -243,7 +260,7 @@ begin
   lHost := ParseUrl(AUrl).Host;
   lRemainingMs := Integer(ADeadlineMs - Int64(MonotonicMs));
   if lRemainingMs <= 0 then
-    raise EWebError.Create(TWebFailure.Timeout, Format(rsTimeout, [lHost, Ceil(FTimeoutMs / MSecsPerSec)]));
+    raise EWebError.Create(TWebFailure.Timeout, TimeoutText(lHost), lHost);
   lHeaders := [];
   if AWithHeaders then
   begin
@@ -281,16 +298,16 @@ begin
         if not lIsTooLarge then
         begin
           if lIsLate or (Int64(MonotonicMs) >= ADeadlineMs) then
-            raise EWebError.Create(TWebFailure.Timeout, Format(rsTimeout, [lHost, Ceil(FTimeoutMs / MSecsPerSec)]));
-          raise EWebError.Create(TWebFailure.NoConnection,
-            Format(rsNoConnection, [lHost, E.Message.Replace(AUrl, lHost)]));
+            raise EWebError.Create(TWebFailure.Timeout, TimeoutText(lHost), lHost);
+          lDetail := E.Message.Replace(AUrl, lHost);
+          raise EWebError.Create(TWebFailure.NoConnection, Format(_(rsNoConnection), [lHost, lDetail]), lHost, lDetail);
         end;
       end;
     end;
     if lIsTooLarge or (lStream.Size > lMaxBytes) then
-      raise EWebError.Create(TWebFailure.TooLarge, Format(rsTooLarge, [lHost]));
+      raise EWebError.Create(TWebFailure.TooLarge, Format(_(rsTooLarge), [lHost]), lHost);
     if lIsLate then
-      raise EWebError.Create(TWebFailure.Timeout, Format(rsTimeout, [lHost, Ceil(FTimeoutMs / MSecsPerSec)]));
+      raise EWebError.Create(TWebFailure.Timeout, TimeoutText(lHost), lHost);
     Result.StatusCode := lResponse.StatusCode;
     Result.ContentType := (lResponse.MimeType + ';').Split([';'])[0].Trim.ToLower;
     Result.RetryAfterSec := Max(StrToIntDef(lResponse.HeaderValue[scHeaderRetryAfter], 0), 0);
@@ -329,15 +346,15 @@ begin
       lNext := ParseUrl(lUrl);
     except
       on E: Exception do
-        raise EWebError.Create(TWebFailure.BadRedirect, Format(rsBadRedirect, [lCurrent.Host]));
+        raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host);
     end;
     if SameText(lCurrent.Scheme, scHttps) and not SameText(lNext.Scheme, scHttps) then
-      raise EWebError.Create(TWebFailure.BadRedirect, Format(rsBadRedirect, [lCurrent.Host]));
+      raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host);
     lIsSameHost := lIsSameHost and SameText(lNext.Host, lStart.Host) and (lNext.Port = lStart.Port) and
       SameText(lNext.Scheme, lStart.Scheme);
     lCurrent := lNext;
   end;
-  raise EWebError.Create(TWebFailure.BadRedirect, Format(rsTooManyRedirects, [lStart.Host]));
+  raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsTooManyRedirects), [lStart.Host]), lStart.Host);
 end;
 
 end.

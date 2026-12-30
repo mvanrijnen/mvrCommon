@@ -243,7 +243,8 @@ begin
     begin
       Assert.IsTrue(E.Failure in [TWebFailure.NoConnection, TWebFailure.Timeout]);
       Assert.IsFalse(E.Message.Contains('hush'), E.Message);
-      Assert.IsTrue(E.Message.Contains('127.0.0.1'), E.Message);
+      Assert.IsFalse(E.Detail.Contains('hush'), E.Detail);
+      Assert.AreEqual('127.0.0.1', E.Host);
     end;
   end;
 end;

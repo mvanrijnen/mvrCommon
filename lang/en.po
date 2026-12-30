@@ -9,6 +9,18 @@ msgstr ""
 msgid "\"${\" zonder \"}\""
 msgstr "\"${\" without \"}\""
 
+#: mvr.Core.Http
+msgid "%s antwoordde niet binnen %d seconden"
+msgstr "%s did not answer within %d seconds"
+
+#: mvr.Core.Http
+msgid "%s verwijst door naar een adres dat niet mag"
+msgstr "%s redirects to an address that is not allowed"
+
+#: mvr.Core.Http
+msgid "%s verwijst te vaak door"
+msgstr "%s redirects too often"
+
 #: mvr.Win.Http
 msgid "antwoord te groot"
 msgstr "answer too large"
@@ -37,6 +49,10 @@ msgstr "a number"
 msgid "geen object om in te laden"
 msgstr "no object to load into"
 
+#: mvr.Core.Http
+msgid "Geen verbinding met %s: %s"
+msgstr "No connection to %s: %s"
+
 #: mvr.Win.UpdateCheck
 msgid "geen versie in het antwoord"
 msgstr "no version in the answer"
@@ -60,6 +76,14 @@ msgstr "Stopped after an error: %s"
 #: mvr.Core.ConsoleHost
 msgid "Gestopt."
 msgstr "Stopped."
+
+#: mvr.Core.Http
+msgid "Het adres is geen geldig http- of https-adres"
+msgstr "The address is not a valid http or https address"
+
+#: mvr.Core.Http
+msgid "Het antwoord van %s is te groot"
+msgstr "The answer of %s is too large"
 
 #: mvr.Core.Config
 msgid "kan niet naar JSON omzetten"
