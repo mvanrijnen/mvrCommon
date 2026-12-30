@@ -50,6 +50,10 @@ type
     procedure RefusesOtherSchemes;
     [Test]
     procedure EncodesQueries;
+    [Test]
+    procedure PostsABody;
+    [Test]
+    procedure DoesNotFollowARedirectOfAPost;
   end;
 
 implementation
@@ -111,6 +115,11 @@ begin
   begin
     AResponse.ContentText := Format('%s|%s|%s|caf'#$E9, [ARequest.RawHeaders.Values['X-Key'], ARequest.UserAgent,
       ARequest.QueryParams]);
+  end
+  else if ARequest.Document = '/post' then
+  begin
+    AResponse.ContentText := Format('%s|%s|%s|%d', [ARequest.Command, ARequest.RawHeaders.Values['X-Key'],
+      ARequest.ContentType, ARequest.PostStream.Size]);
   end
   else if ARequest.Document = '/busy' then
   begin
@@ -261,6 +270,23 @@ begin
   Assert.AreEqual('a%20b%26c%2B%C3%A9~', TWebClient.Encode('a b&c+'#$E9'~'));
   Assert.AreEqual('http://h/?q=a%2Fb', TWebClient.AddQuery('http://h/', 'q', 'a/b'));
   Assert.AreEqual('http://h/?q=1&r=2', TWebClient.AddQuery('http://h/?q=1', 'r', '2'));
+end;
+
+procedure THttpTests.PostsABody;
+var
+  lBody: TBytes;
+begin
+  SetLength(lBody, 300000);
+  Assert.AreEqual('POST|hush|application/json|300000',
+    FClient.Post(Url('/post'), lBody, 'application/json').Text);
+end;
+
+procedure THttpTests.DoesNotFollowARedirectOfAPost;
+var
+  lAnswer: TWebAnswer;
+begin
+  lAnswer := FClient.Post(Url('/away'), TEncoding.UTF8.GetBytes('secret'), 'text/plain');
+  Assert.AreEqual(302, lAnswer.StatusCode);
 end;
 
 initialization

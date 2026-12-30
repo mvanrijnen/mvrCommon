@@ -1,6 +1,6 @@
 unit mvr.Core.Http;
 
-{ A small HTTP client for calling web APIs: GET with a total time limit, a size limit and safe redirects.
+{ A small HTTP client for calling web APIs: GET and POST with a total time limit, a size limit and safe redirects.
   Cross-platform (System.Net.HttpClient: WinHTTP on Windows, libcurl on Linux, so the OS does the TLS).
 
   Origin: written for AllArr; IPTVGateway (IPTV.Source.Http), CoinTrader (Bitvavo) and PostcodeX each have their own
@@ -10,6 +10,7 @@ unit mvr.Core.Http;
     slow server could keep a thread busy forever.
   - THTTPClient sends all headers again after a redirect, also to another host. Here the added headers (an API key)
     go only to the host and scheme they were meant for, and https never falls back to http.
+  - A redirect of a POST is not followed but given back as the answer: the body stays with the address it was meant for.
   - Messages of EWebError name the host, never the URL: the query often contains a key.
   - One TWebClient may be used from several threads once its properties and headers are set.
   - Not for servers that send broken HTTP: WinHTTP refuses those (see IPTV.Source.Http). }
@@ -56,7 +57,7 @@ type
     function Text: string;
   end;
 
-  /// <summary>Gets data from web APIs.</summary>
+  /// <summary>Calls web APIs.</summary>
   TWebClient = class
   public
     const
@@ -68,8 +69,8 @@ type
     FUserAgent: string;
     FTimeoutMs: Integer;
     FMaxBytes: Int64;
-    function GetOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
-      out ALocation: string): TWebAnswer;
+    function SendOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
+      const ABody: TBytes; const AContentType: string; out ALocation: string): TWebAnswer;
     function TimeoutText(const AHost: string): string;
   public
     /// <summary>AUserAgent identifies the program, e.g. 'AllArr/1.0'.</summary>
@@ -79,6 +80,8 @@ type
     procedure AddHeader(const AName, AValue: string);
     /// <summary>Gets AUrl (http or https). EWebError without an answer.</summary>
     function Get(const AUrl: string): TWebAnswer;
+    /// <summary>Sends ABody to AUrl, e.g. as 'application/json'. EWebError without an answer.</summary>
+    function Post(const AUrl: string; const ABody: TBytes; const AContentType: string): TWebAnswer;
     /// <summary>AText percent-encoded for a path segment or a query value.</summary>
     class function Encode(const AText: string): string; static;
     /// <summary>AUrl with AName=AValue added to its query.</summary>
@@ -240,11 +243,12 @@ begin
   Result := Format(_(rsTimeout), [AHost, Ceil(FTimeoutMs / MSecsPerSec)]);
 end;
 
-function TWebClient.GetOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
-  out ALocation: string): TWebAnswer;
+function TWebClient.SendOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
+  const ABody: TBytes; const AContentType: string; out ALocation: string): TWebAnswer;
 var
   lClient: THTTPClient;
   lStream: TBytesStream;
+  lBody: TBytesStream;
   lResponse: IHTTPResponse;
   lHeaders: TNetHeaders;
   lHeader: TPair<string, string>;
@@ -273,6 +277,7 @@ begin
   lIsTooLarge := False;
   lMaxBytes := FMaxBytes;
   lStream := nil;
+  lBody := nil;
   lClient := THTTPClient.Create;
   try
     lStream := TBytesStream.Create;
@@ -290,7 +295,15 @@ begin
         AAbort := lIsTooLarge or lIsLate;
       end;
     try
-      lResponse := lClient.Get(AUrl, lStream, lHeaders);
+      if AContentType = '' then
+      begin
+        lResponse := lClient.Get(AUrl, lStream, lHeaders);
+      end
+      else
+      begin
+        lBody := TBytesStream.Create(ABody);
+        lResponse := lClient.Post(AUrl, lBody, lStream, lHeaders + [TNetHeader.Create('Content-Type', AContentType)]);
+      end;
     except
       on E: Exception do
       begin
@@ -316,8 +329,24 @@ begin
   finally
     lResponse := nil;
     FreeAndNil(lClient);
+    FreeAndNil(lBody);
     FreeAndNil(lStream);
   end;
+end;
+
+function TWebClient.Post(const AUrl: string; const ABody: TBytes; const AContentType: string): TWebAnswer;
+const
+  scAnyContent = 'application/octet-stream';
+var
+  lContentType: string;
+  lLocation: string;
+begin
+  lContentType := AContentType;
+  if lContentType = '' then
+  begin
+    lContentType := scAnyContent;
+  end;
+  Result := SendOnce(AUrl, True, Int64(MonotonicMs) + FTimeoutMs, ABody, lContentType, lLocation);
 end;
 
 function TWebClient.Get(const AUrl: string): TWebAnswer;
@@ -338,7 +367,7 @@ begin
   lIsSameHost := True;
   for i := 0 to cMaxRedirects do
   begin
-    Result := GetOnce(lUrl, lIsSameHost, lDeadlineMs, lLocation);
+    Result := SendOnce(lUrl, lIsSameHost, lDeadlineMs, nil, '', lLocation);
     if not IsRedirect(Result.StatusCode) or (lLocation = '') then
       exit;
     try
