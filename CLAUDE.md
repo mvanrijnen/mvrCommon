@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 mvrCommon: the shared Delphi 13 code, tools and rules of the mvanrijnen projects (DesktopIconKeeper, RDCManagerX,
-IPTVGateway, CoinTrader). A library consumed as a git submodule at `3thParty\mvrCommon` on branch `stable`; no
+IPTVGateway, CoinTrader, AllArr). A library consumed as a git submodule at `3thParty\mvrCommon` on branch `stable`; no
 releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
 
 ## Rules for this repository
@@ -69,4 +69,4 @@ releases. The house rules in `W:\CLAUDE.md` apply, with the additions below.
 
 `tools\consumers.json` lists the projects and their build commands (used by `promote-stable.ps1`):
 DesktopIconKeeper (`W:\DesktopIconKeeper`), RDCManagerX (`W:\RDCManagerX`), IPTVGateway (`W:\IPTVPlayLists`),
-CoinTrader (`W:\CoinTrader`). Never copy anything from a project's secret files (`secrets.txt` etc.) here.
+CoinTrader (`W:\CoinTrader`), AllArr (`W:\AllArr`). Never copy anything from a project's secret files (`secrets.txt` etc.) here.
