@@ -76,7 +76,7 @@ type
     FUserAgent: string;
     FTimeoutMs: Integer;
     FMaxBytes: Int64;
-    function SendOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
+    function SendOnce(const AMethod, AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
       const ABody: TBytes; const AContentType: string; out ALocation: string): TWebAnswer;
     function TimeoutText(const AHost: string): string;
   public
@@ -89,6 +89,9 @@ type
     function Get(const AUrl: string): TWebAnswer;
     /// <summary>Sends ABody to AUrl, e.g. as 'application/json'. EWebError without an answer.</summary>
     function Post(const AUrl: string; const ABody: TBytes; const AContentType: string): TWebAnswer;
+    /// <summary>Any other method, e.g. PUT or DELETE. Without AContentType there is no body. Does not follow a redirect.
+    /// EWebError without an answer.</summary>
+    function Send(const AMethod, AUrl: string; const ABody: TBytes = nil; const AContentType: string = ''): TWebAnswer;
     /// <summary>AText percent-encoded for a path segment or a query value.</summary>
     class function Encode(const AText: string): string; static;
     /// <summary>AUrl with AName=AValue added to its query.</summary>
@@ -262,7 +265,7 @@ begin
   Result := Format(_(rsTimeout), [AHost, Ceil(FTimeoutMs / MSecsPerSec)]);
 end;
 
-function TWebClient.SendOnce(const AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
+function TWebClient.SendOnce(const AMethod, AUrl: string; const AWithHeaders: Boolean; const ADeadlineMs: Int64;
   const ABody: TBytes; const AContentType: string; out ALocation: string): TWebAnswer;
 var
   lClient: THTTPClient;
@@ -315,15 +318,12 @@ begin
         AAbort := lIsTooLarge or lIsLate;
       end;
     try
-      if AContentType = '' then
-      begin
-        lResponse := lClient.Get(AUrl, lStream, lHeaders);
-      end
-      else
+      if AContentType <> '' then
       begin
         lBody := TBytesStream.Create(ABody);
-        lResponse := lClient.Post(AUrl, lBody, lStream, lHeaders + [TNetHeader.Create('Content-Type', AContentType)]);
+        lHeaders := lHeaders + [TNetHeader.Create('Content-Type', AContentType)];
       end;
+      lResponse := lClient.Execute(AMethod, TURI.Create(AUrl), lBody, lStream, lHeaders) as IHTTPResponse;
     except
       on E: Exception do
       begin
@@ -375,7 +375,14 @@ begin
   begin
     lContentType := scAnyContent;
   end;
-  Result := SendOnce(AUrl, True, Int64(MonotonicMs) + FTimeoutMs, ABody, lContentType, lLocation);
+  Result := SendOnce(sHTTPMethodPost, AUrl, True, Int64(MonotonicMs) + FTimeoutMs, ABody, lContentType, lLocation);
+end;
+
+function TWebClient.Send(const AMethod, AUrl: string; const ABody: TBytes; const AContentType: string): TWebAnswer;
+var
+  lLocation: string;
+begin
+  Result := SendOnce(AMethod.ToUpper, AUrl, True, Int64(MonotonicMs) + FTimeoutMs, ABody, AContentType, lLocation);
 end;
 
 function TWebClient.Get(const AUrl: string): TWebAnswer;
@@ -396,7 +403,7 @@ begin
   lIsSameHost := True;
   for i := 0 to cMaxRedirects do
   begin
-    Result := SendOnce(lUrl, lIsSameHost, lDeadlineMs, nil, '', lLocation);
+    Result := SendOnce(sHTTPMethodGet, lUrl, lIsSameHost, lDeadlineMs, nil, '', lLocation);
     if not IsRedirect(Result.StatusCode) or (lLocation = '') then
       exit;
     if HasOtherScheme(lLocation) then

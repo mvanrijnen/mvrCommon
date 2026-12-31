@@ -106,4 +106,6 @@ consuming project when it moves its submodule past it.
 - `mvr.Core.Http`: `TWebAnswer.Cookies` (#73).
 - `mvr.Core.Files`: `TFileMover.TryLink`, a hard link instead of a copy (#74).
 - `mvr.Core.Http`: `EWebError.Location`, where a refused redirect pointed to (#75).
-- DUnitX tests (207) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `mvr.Core.Http`: `TWebClient.Send`, any method such as PUT and DELETE (#76).
+- `mvr.Core.Files`: `TFileLock`, a lock between processes on Windows and POSIX (#77).
+- DUnitX tests (209) and `build.cmd` (Win64, Win32, Linux64 compile check).

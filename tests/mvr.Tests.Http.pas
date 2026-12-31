@@ -55,6 +55,8 @@ type
     [Test]
     procedure DoesNotFollowARedirectOfAPost;
     [Test]
+    procedure SendsAnyMethod;
+    [Test]
     procedure ReadsCookiesButKeepsNone;
   end;
 
@@ -80,6 +82,7 @@ begin
   lBinding.IP := '127.0.0.1';
   lBinding.Port := 0;
   Result.OnCommandGet := Answer;
+  Result.OnCommandOther := Answer;
   Result.Active := True;
 end;
 
@@ -310,6 +313,16 @@ begin
   SetLength(lBody, 300000);
   Assert.AreEqual('POST|hush|application/json|300000',
     FClient.Post(Url('/post'), lBody, 'application/json').Text);
+end;
+
+procedure THttpTests.SendsAnyMethod;
+var
+  lBody: TBytes;
+begin
+  lBody := TEncoding.UTF8.GetBytes('{}');
+  Assert.AreEqual('PUT|hush|application/json|2', FClient.Send('put', Url('/post'), lBody, 'application/json').Text);
+  Assert.StartsWith('hush|', FClient.Send('DELETE', Url('/echo')).Text);
+  Assert.AreEqual(302, FClient.Send('DELETE', Url('/away')).StatusCode);
 end;
 
 procedure THttpTests.DoesNotFollowARedirectOfAPost;

@@ -42,6 +42,8 @@ type
     procedure MoverStopsWithoutATarget;
     [Test]
     procedure MoverLinks;
+    [Test]
+    procedure LockKeepsOthersOut;
   end;
 
   [TestFixture]
@@ -212,6 +214,29 @@ begin
       TFileMover.Move(lSource, lCopy);
     end, EOSError);
   Assert.IsTrue(FileExists(lCopy));
+end;
+
+procedure TFilesTests.LockKeepsOthersOut;
+var
+  lFile: string;
+  lFirst: TFileLock;
+  lSecond: TFileLock;
+begin
+  lFile := TPath.Combine(FDir, 'app.lock');
+  Assert.IsTrue(TFileLock.TryTake(lFile, lFirst));
+  try
+    {$IFDEF MSWINDOWS}
+    Assert.IsFalse(TFileLock.TryTake(lFile, lSecond));
+    Assert.IsNull(lSecond);
+    {$ENDIF}
+  finally
+    FreeAndNil(lFirst);
+  end;
+  // The file is still there, the lock is not.
+  Assert.IsTrue(FileExists(lFile));
+  Assert.IsTrue(TFileLock.TryTake(lFile, lSecond));
+  FreeAndNil(lSecond);
+  Assert.IsFalse(TFileLock.TryTake(TPath.Combine(TPath.Combine(FDir, 'none'), 'app.lock'), lSecond));
 end;
 
 procedure TFilesTests.MoverLinks;

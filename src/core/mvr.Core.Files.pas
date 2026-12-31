@@ -67,6 +67,21 @@ type
     class function TryLink(const ASource, ATarget: string): Boolean; static;
   end;
 
+  /// <summary>A lock between processes, held through an open file. The system releases it when the process ends, also
+  /// after a crash, so a file that is left behind means nothing. On POSIX a process does not lock itself out. On a disk
+  /// without locks (some network shares) taking it always succeeds.</summary>
+  TFileLock = class
+  private
+    FHandle: THandle;
+    constructor Create(const AHandle: THandle);
+  public
+    /// <summary>Releases the lock. The file stays.</summary>
+    destructor Destroy; override;
+    /// <summary>Takes the lock, and creates AFileName when needed. False when another process holds it, or when the file
+    /// cannot be opened for writing.</summary>
+    class function TryTake(const AFileName: string; out ALock: TFileLock): Boolean; static;
+  end;
+
   /// <summary>Standard folders of an app; every function creates the folder when it does not exist.</summary>
   TAppPaths = class
   public
@@ -388,6 +403,40 @@ begin
   end;
   // When the target already was this very file, a rename on Linux succeeds without doing anything.
   System.SysUtils.DeleteFile(lPart);
+end;
+
+{ TFileLock }
+
+constructor TFileLock.Create(const AHandle: THandle);
+begin
+  inherited Create;
+  FHandle := AHandle;
+end;
+
+destructor TFileLock.Destroy;
+begin
+  FileClose(FHandle);
+  inherited;
+end;
+
+class function TFileLock.TryTake(const AFileName: string; out ALock: TFileLock): Boolean;
+var
+  lHandle: THandle;
+begin
+  ALock := nil;
+  if not FileExists(AFileName) then
+  begin
+    lHandle := FileCreate(AFileName);
+    if lHandle = INVALID_HANDLE_VALUE then
+      exit(False);
+    FileClose(lHandle);
+  end;
+  lHandle := FileOpen(AFileName, fmOpenReadWrite or fmShareExclusive);
+  Result := lHandle <> INVALID_HANDLE_VALUE;
+  if Result then
+  begin
+    ALock := TFileLock.Create(lHandle);
+  end;
 end;
 
 class function TAppPaths.ExeDir: string;
