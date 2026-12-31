@@ -109,4 +109,5 @@ consuming project when it moves its submodule past it.
 - `mvr.Core.Http`: `TWebClient.Send`, any method such as PUT and DELETE (#76).
 - `mvr.Core.Files`: `TFileLock`, a lock between processes on Windows and POSIX (#77).
 - `mvr.Core.Connection`: a TCP connection with TLS from the system, for protocols other than HTTP (#78).
+- `mvr.Core.Files`: `TAtomicFile` also works on a disk that keeps no access rights (#79).
 - DUnitX tests (215) and `build.cmd` (Win64, Win32, Linux64 compile check).

@@ -169,6 +169,8 @@ function CreateWithRightsOf(const ANewFile, AExisting: string): TFileStream;
 var
   lMarshaller: TMarshaller;
   lStat: _stat;
+  lNew: _stat;
+  lError: Integer;
 {$ENDIF}
 begin
   {$IFDEF POSIX}
@@ -181,7 +183,14 @@ begin
     try
       if fchmod(Result.Handle, lStat.st_mode and cPosixRightsMask) <> 0 then
       begin
-        RaiseLastOSError;
+        lError := GetLastError;
+        // A disk that keeps no rights (a network share, a Windows disk in WSL) refuses this, but gives every file the
+        // same rights.
+        if (fstat(Result.Handle, lNew) <> 0) or
+          ((lNew.st_mode and cPosixRightsMask) <> (lStat.st_mode and cPosixRightsMask)) then
+        begin
+          RaiseLastOSError(lError);
+        end;
       end;
     except
       Result.Free;
