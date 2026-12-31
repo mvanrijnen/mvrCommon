@@ -108,4 +108,5 @@ consuming project when it moves its submodule past it.
 - `mvr.Core.Http`: `EWebError.Location`, where a refused redirect pointed to (#75).
 - `mvr.Core.Http`: `TWebClient.Send`, any method such as PUT and DELETE (#76).
 - `mvr.Core.Files`: `TFileLock`, a lock between processes on Windows and POSIX (#77).
-- DUnitX tests (209) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `mvr.Core.Connection`: a TCP connection with TLS from the system, for protocols other than HTTP (#78).
+- DUnitX tests (215) and `build.cmd` (Win64, Win32, Linux64 compile check).

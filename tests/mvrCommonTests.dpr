@@ -17,6 +17,7 @@ uses
   mvr.Core.Backoff,
   mvr.Core.CallbackGuard,
   mvr.Core.Config,
+  mvr.Core.Connection,
   mvr.Core.ConsoleHost,
   mvr.Core.Crypto,
   mvr.Core.Files,
@@ -47,6 +48,7 @@ uses
   {$ENDIF}
   mvr.Tests.Core in 'mvr.Tests.Core.pas',
   mvr.Tests.Config in 'mvr.Tests.Config.pas',
+  mvr.Tests.Connection in 'mvr.Tests.Connection.pas',
   mvr.Tests.ConsoleHost in 'mvr.Tests.ConsoleHost.pas',
   mvr.Tests.Paths in 'mvr.Tests.Paths.pas',
   mvr.Tests.Web in 'mvr.Tests.Web.pas',

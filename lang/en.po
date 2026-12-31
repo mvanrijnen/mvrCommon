@@ -1,5 +1,5 @@
 # English UI texts for mvrCommon. The msgid is the Dutch source text.
-# Maintained with mvrCommon tools/i18n.py (update/check); embedded as RCDATA MVR_LANG_EN.
+# Maintained with mvrCommon tools/i18n.py (update/check); embedded as RCDATA LANG_EN.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -9,7 +9,7 @@ msgstr ""
 msgid "\"${\" zonder \"}\""
 msgstr "\"${\" without \"}\""
 
-#: mvr.Core.Http
+#: mvr.Core.Connection mvr.Core.Http
 msgid "%s antwoordde niet binnen %d seconden"
 msgstr "%s did not answer within %d seconds"
 
@@ -25,9 +25,17 @@ msgstr "%s redirects too often"
 msgid "antwoord te groot"
 msgstr "answer too large"
 
+#: mvr.Core.Connection
+msgid "De server %s bestaat niet"
+msgstr "The server %s does not exist"
+
 #: mvr.Core.Crypto
 msgid "De systeemgenerator voor willekeurige getallen faalde (%s)."
 msgstr "The system random number generator failed (%s)."
+
+#: mvr.Core.Connection
+msgid "De verbinding met %s is verbroken"
+msgstr "The connection to %s was broken"
 
 #: mvr.Core.Xml
 msgid "De XML is te diep genest"
@@ -48,6 +56,14 @@ msgstr "a whole number"
 #: mvr.Core.Config
 msgid "een getal"
 msgstr "a number"
+
+#: mvr.Core.Connection
+msgid "Er is geen verbinding te maken met %s, poort %d"
+msgstr "Cannot connect to %s, port %d"
+
+#: mvr.Core.Connection
+msgid "Geen beveiligde verbinding met %s: %s"
+msgstr "No secure connection to %s: %s"
 
 #: mvr.Core.Config
 msgid "geen object om in te laden"
@@ -89,6 +105,10 @@ msgstr "The address is not a valid http or https address"
 msgid "Het antwoord van %s is te groot"
 msgstr "The answer of %s is too large"
 
+#: mvr.Core.Connection
+msgid "Het certificaat van %s klopt niet: %s"
+msgstr "The certificate of %s is not valid: %s"
+
 #: mvr.Core.Config
 msgid "kan niet naar JSON omzetten"
 msgstr "cannot convert to JSON"
@@ -128,6 +148,10 @@ msgstr "invalid value \"%s\" (expected: %s)"
 #: mvr.Core.Xml
 msgid "Ongeldige XML bij teken %d"
 msgstr "Invalid XML at character %d"
+
+#: mvr.Core.Connection
+msgid "OpenSSL ontbreekt op dit systeem"
+msgstr "OpenSSL is missing on this system"
 
 #: mvr.Core.Paths
 msgid "Pad hangt af van de huidige schijf of map: %s"
