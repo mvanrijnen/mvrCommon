@@ -103,4 +103,5 @@ consuming project when it moves its submodule past it.
 - New unit `mvr.Core.Xml`: a small, safe XML reader without COM; `mvr.Core.Time` also reads RFC 822 dates (#70).
 - `mvr.Core.Http`: `TWebClient.Post` (#71).
 - `mvr.Core.Files`: `TFileMover`, moves and copies large files, also between volumes (#72).
-- DUnitX tests (205) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `mvr.Core.Http`: `TWebAnswer.Cookies` (#73).
+- DUnitX tests (206) and `build.cmd` (Win64, Win32, Linux64 compile check).

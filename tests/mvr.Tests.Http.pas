@@ -54,6 +54,8 @@ type
     procedure PostsABody;
     [Test]
     procedure DoesNotFollowARedirectOfAPost;
+    [Test]
+    procedure ReadsCookiesButKeepsNone;
   end;
 
 implementation
@@ -120,6 +122,12 @@ begin
   begin
     AResponse.ContentText := Format('%s|%s|%s|%d', [ARequest.Command, ARequest.RawHeaders.Values['X-Key'],
       ARequest.ContentType, ARequest.PostStream.Size]);
+  end
+  else if ARequest.Document = '/cookies' then
+  begin
+    AResponse.CustomHeaders.Add('Set-Cookie: SID=ab/c+d=; HttpOnly; path=/');
+    AResponse.CustomHeaders.Add('Set-Cookie: other=2; path=/');
+    AResponse.ContentText := '|' + ARequest.RawHeaders.Values['Cookie'];
   end
   else if ARequest.Document = '/busy' then
   begin
@@ -197,6 +205,18 @@ begin
   Assert.IsFalse(lAnswer.IsOk);
   Assert.AreEqual(7, lAnswer.RetryAfterSec);
   Assert.AreEqual('slow down', lAnswer.Text);
+end;
+
+procedure THttpTests.ReadsCookiesButKeepsNone;
+var
+  lAnswer: TWebAnswer;
+begin
+  Assert.AreEqual('', FClient.Get(Url('/busy')).Cookies);
+  lAnswer := FClient.Get(Url('/cookies'));
+  Assert.AreEqual('SID=ab/c+d=; other=2', lAnswer.Cookies);
+  Assert.AreEqual('|', FClient.Get(Url('/cookies')).Text);
+  FClient.AddHeader('Cookie', lAnswer.Cookies);
+  Assert.AreEqual('|' + lAnswer.Cookies, FClient.Get(Url('/cookies')).Text);
 end;
 
 procedure THttpTests.FollowsRedirects;

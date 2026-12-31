@@ -51,6 +51,9 @@ type
     Body: TBytes;
     /// <summary>The seconds of a Retry-After header; 0 without one.</summary>
     RetryAfterSec: Integer;
+    /// <summary>The cookies this answer sets, in the form of a Cookie header ('a=1; b=2'). TWebClient keeps none: send
+    /// them back with AddHeader('Cookie', ...).</summary>
+    Cookies: string;
     /// <summary>Is the status 2xx?</summary>
     function IsOk: Boolean;
     /// <summary>The body as text: UTF-8 (with or without BOM), or Latin-1 when it is not valid UTF-8.</summary>
@@ -256,6 +259,7 @@ var
   lDetail: string;
   lRemainingMs: Integer;
   lIsLate: Boolean;
+  lCookie: TCookie;
   lIsTooLarge: Boolean;
   lMaxBytes: Int64;
 begin
@@ -325,6 +329,15 @@ begin
     Result.ContentType := (lResponse.MimeType + ';').Split([';'])[0].Trim.ToLower;
     Result.RetryAfterSec := Max(StrToIntDef(lResponse.HeaderValue[scHeaderRetryAfter], 0), 0);
     Result.Body := Copy(lStream.Bytes, 0, lStream.Size);
+    Result.Cookies := '';
+    for lCookie in lResponse.Cookies do
+    begin
+      if Result.Cookies <> '' then
+      begin
+        Result.Cookies := Result.Cookies + '; ';
+      end;
+      Result.Cookies := Result.Cookies + lCookie.Name + '=' + lCookie.Value;
+    end;
     ALocation := lResponse.HeaderValue[scHeaderLocation];
   finally
     lResponse := nil;
