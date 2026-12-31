@@ -151,6 +151,10 @@ begin
   begin
     AResponse.Redirect('file:///etc/passwd');
   end
+  else if ARequest.Document = '/magnet' then
+  begin
+    AResponse.Redirect('magnet:?xt=urn:btih:0123&dn=a%20b');
+  end
   else if ARequest.Document = '/large' then
   begin
     AResponse.ContentText := StringOfChar('x', 200000);
@@ -238,6 +242,13 @@ end;
 procedure THttpTests.RefusesABadRedirect;
 begin
   ExpectFailure(Url('/file'), TWebFailure.BadRedirect);
+  ExpectFailure(Url('/magnet'), TWebFailure.BadRedirect);
+  try
+    FClient.Get(Url('/magnet'));
+  except
+    on E: EWebError do
+      Assert.AreEqual('magnet:?xt=urn:btih:0123&dn=a%20b', E.Location);
+  end;
 end;
 
 procedure THttpTests.StopsATooLargeAnswer;

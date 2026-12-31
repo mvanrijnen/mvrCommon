@@ -40,6 +40,8 @@ type
     procedure MoverMovesAndCopies;
     [Test]
     procedure MoverStopsWithoutATarget;
+    [Test]
+    procedure MoverLinks;
   end;
 
   [TestFixture]
@@ -210,6 +212,27 @@ begin
       TFileMover.Move(lSource, lCopy);
     end, EOSError);
   Assert.IsTrue(FileExists(lCopy));
+end;
+
+procedure TFilesTests.MoverLinks;
+var
+  lSource: string;
+  lTarget: string;
+begin
+  lSource := TPath.Combine(FDir, 'source.bin');
+  lTarget := TPath.Combine(TPath.Combine(FDir, 'linked'), 'target.bin');
+  TFile.WriteAllText(lSource, 'one');
+  Assert.IsTrue(TFileMover.TryLink(lSource, lTarget));
+  Assert.AreEqual('one', TFile.ReadAllText(lTarget));
+  // The same file under two names.
+  TFile.AppendAllText(lSource, ' two');
+  Assert.AreEqual('one two', TFile.ReadAllText(lTarget));
+  Assert.IsTrue(TFileMover.TryLink(lSource, lTarget));
+  TFile.Delete(lSource);
+  Assert.AreEqual('one two', TFile.ReadAllText(lTarget));
+  Assert.IsFalse(FileExists(lTarget + TFileMover.scPartSuffix));
+  Assert.IsFalse(TFileMover.TryLink(lSource, lTarget));
+  Assert.IsTrue(FileExists(lTarget));
 end;
 
 procedure TFilesTests.MoverStopsWithoutATarget;

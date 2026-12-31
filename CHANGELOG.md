@@ -104,4 +104,6 @@ consuming project when it moves its submodule past it.
 - `mvr.Core.Http`: `TWebClient.Post` (#71).
 - `mvr.Core.Files`: `TFileMover`, moves and copies large files, also between volumes (#72).
 - `mvr.Core.Http`: `TWebAnswer.Cookies` (#73).
-- DUnitX tests (206) and `build.cmd` (Win64, Win32, Linux64 compile check).
+- `mvr.Core.Files`: `TFileMover.TryLink`, a hard link instead of a copy (#74).
+- `mvr.Core.Http`: `EWebError.Location`, where a refused redirect pointed to (#75).
+- DUnitX tests (207) and `build.cmd` (Win64, Win32, Linux64 compile check).

@@ -33,14 +33,18 @@ type
     FFailure: TWebFailure;
     FHost: string;
     FDetail: string;
+    FLocation: string;
   public
     constructor Create(const AFailure: TWebFailure; const AMessage: string; const AHost: string = '';
-      const ADetail: string = '');
+      const ADetail: string = ''; const ALocation: string = '');
     property Failure: TWebFailure read FFailure;
     /// <summary>The host that was called, for a message of your own; '' for BadUrl.</summary>
     property Host: string read FHost;
     /// <summary>What the system said about a failed connection.</summary>
     property Detail: string read FDetail;
+    /// <summary>With BadRedirect: where the server pointed to, for example a magnet link. It can contain a key, so it is
+    /// not in the message.</summary>
+    property Location: string read FLocation;
   end;
 
   /// <summary>The answer of a server.</summary>
@@ -135,6 +139,17 @@ begin
     raise EWebError.Create(TWebFailure.BadUrl, _(rsBadUrl));
 end;
 
+// Does the location of a redirect start with a scheme that is not a web address, such as 'magnet:?xt=...'? TURI takes that
+// for a relative path.
+function HasOtherScheme(const ALocation: string): Boolean;
+var
+  lEnd: Integer;
+begin
+  lEnd := ALocation.IndexOfAny([':', '/', '?', '#']);
+  Result := (lEnd > 0) and (ALocation.Chars[lEnd] = ':') and not ALocation.StartsWith('http:', True) and
+    not ALocation.StartsWith('https:', True);
+end;
+
 function IsRedirect(const AStatusCode: Integer): Boolean;
 begin
   case AStatusCode of
@@ -147,12 +162,13 @@ end;
 
 { EWebError }
 
-constructor EWebError.Create(const AFailure: TWebFailure; const AMessage, AHost, ADetail: string);
+constructor EWebError.Create(const AFailure: TWebFailure; const AMessage, AHost, ADetail, ALocation: string);
 begin
   inherited Create(AMessage);
   FFailure := AFailure;
   FHost := AHost;
   FDetail := ADetail;
+  FLocation := ALocation;
 end;
 
 { TWebAnswer }
@@ -383,15 +399,20 @@ begin
     Result := SendOnce(lUrl, lIsSameHost, lDeadlineMs, nil, '', lLocation);
     if not IsRedirect(Result.StatusCode) or (lLocation = '') then
       exit;
+    if HasOtherScheme(lLocation) then
+      raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host, '',
+        lLocation);
     try
       lUrl := TURI.PathRelativeToAbs(lLocation, lCurrent);
       lNext := ParseUrl(lUrl);
     except
       on E: Exception do
-        raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host);
+        raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host, '',
+          lLocation);
     end;
     if SameText(lCurrent.Scheme, scHttps) and not SameText(lNext.Scheme, scHttps) then
-      raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host);
+      raise EWebError.Create(TWebFailure.BadRedirect, Format(_(rsBadRedirect), [lCurrent.Host]), lCurrent.Host, '',
+        lLocation);
     lIsSameHost := lIsSameHost and SameText(lNext.Host, lStart.Host) and (lNext.Port = lStart.Port) and
       SameText(lNext.Scheme, lStart.Scheme);
     lCurrent := lNext;

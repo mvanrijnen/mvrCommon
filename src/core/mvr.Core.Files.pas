@@ -61,6 +61,10 @@ type
     /// <summary>Moves a file: a rename, or else a copy after which the source is deleted. A source that cannot be
     /// deleted then stays, without an error. False when AOnProgress stopped it.</summary>
     class function Move(const ASource, ATarget: string; const AOnProgress: TCopyProgress = nil): Boolean; static;
+    /// <summary>Gives the file a second name instead of a copy (a hard link). Both names are the same file: a change to
+    /// one shows in the other, and the space is free only when both are gone. False when it cannot be done, for example
+    /// on another volume; use Copy then.</summary>
+    class function TryLink(const ASource, ATarget: string): Boolean; static;
   end;
 
   /// <summary>Standard folders of an app; every function creates the folder when it does not exist.</summary>
@@ -357,6 +361,33 @@ begin
   begin
     System.SysUtils.DeleteFile(ASource);
   end;
+end;
+
+class function TFileMover.TryLink(const ASource, ATarget: string): Boolean;
+var
+  lPart: string;
+  {$IFDEF POSIX}
+  lMarshaller: TMarshaller;
+  {$ENDIF}
+begin
+  EnsureFileDir(ATarget);
+  lPart := ATarget + scPartSuffix;
+  System.SysUtils.DeleteFile(lPart);
+  {$IFDEF MSWINDOWS}
+  Result := CreateHardLink(PChar(lPart), PChar(ASource), nil);
+  {$ELSE}
+  Result := link(lMarshaller.AsAnsi(ASource, CP_UTF8).ToPointer, lMarshaller.AsAnsi(lPart, CP_UTF8).ToPointer) = 0;
+  {$ENDIF}
+  if not Result then
+    exit;
+  try
+    TAtomicFile.ReplaceFile(lPart, ATarget);
+  except
+    on EOSError do
+      Result := False;
+  end;
+  // When the target already was this very file, a rename on Linux succeeds without doing anything.
+  System.SysUtils.DeleteFile(lPart);
 end;
 
 class function TAppPaths.ExeDir: string;
